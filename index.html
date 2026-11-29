@@ -56,49 +56,77 @@
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased selection:bg-indigo-600 selection:text-white pb-24">
+<body class="text-slate-800 antialiased selection:bg-indigo-600 selection:text-white pb-20 lg:pb-8">
 
     <div id="appShellContent" class="hidden">
     <!-- Header Navigation -->
-    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 shadow-xs">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <!-- Brand & Search -->
-            <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div onclick="switchMainTab('feed')" class="cursor-pointer flex items-center gap-2 group min-w-0 flex-1 md:flex-initial">
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-xs">
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-3">
+            <!-- Zone 1: Brand -->
+            <div class="flex items-center gap-2 min-w-0 flex-1 lg:flex-initial">
+                <div onclick="switchMainTab('feed')" class="cursor-pointer flex items-center gap-2 group min-w-0 flex-1 lg:flex-initial">
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition shrink-0">
                         <i class="fa-solid fa-people-roof text-base sm:text-lg"></i>
                     </div>
-                    <div class="min-w-0">
-                        <span id="headerBrandTitle" class="block truncate font-display font-extrabold text-base sm:text-xl bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent tracking-tight">KeluargaKita</span>
-                        <span id="headerBrandSubtitle" class="hidden sm:block truncate text-[10px] font-semibold text-slate-500 -mt-1">Silsilah & Jejaring Keluarga</span>
+                    <div class="min-w-0 flex-1 lg:flex-initial">
+                        <span id="headerBrandTitle" class="block truncate max-w-full sm:max-w-[235px] lg:max-w-[180px] xl:max-w-[235px] font-display font-extrabold text-[15px] sm:text-lg xl:text-xl bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent tracking-tight">KeluargaKita</span>
+                        <span id="headerBrandSubtitle" class="hidden sm:block truncate max-w-[235px] lg:max-w-[180px] xl:max-w-[235px] text-[10px] font-semibold text-slate-500 -mt-1">Silsilah & Jejaring Keluarga</span>
                     </div>
-                </div>
-
-                <!-- Search Input -->
-                <div class="hidden md:flex items-center bg-slate-100/90 rounded-full px-3.5 py-2 flex-1 max-w-xs border border-slate-200/60 focus-within:border-indigo-500 focus-within:bg-white focus-within:shadow-xs transition">
-                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2"></i>
-                    <input id="globalSearchInput" oninput="handleSearch(this.value)" type="text" placeholder="Cari anggota, @mention, atau cerita..." class="bg-transparent text-xs w-full outline-none text-slate-700 placeholder:text-slate-400">
                 </div>
             </div>
 
-            <!-- Right Actions: Notif, Blast & Profile -->
+            <!-- Zone 2: Desktop Menu Bar (Otomatis muncul di Desktop >= 1024px) -->
+            <nav id="desktopNavBar" aria-label="Menu Navigasi Desktop" class="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 shrink-0">
+                <button id="desktop-tab-feed" type="button" onclick="switchMainTab('feed')" class="desktop-nav-btn whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-extrabold text-indigo-700 bg-white shadow-2xs flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-house text-[11px]"></i>
+                    <span>Beranda</span>
+                </button>
+                <button id="desktop-tab-tree" type="button" onclick="switchMainTab('tree')" class="desktop-nav-btn whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-sitemap text-[11px]"></i>
+                    <span>Silsilah</span>
+                </button>
+                <button id="desktop-tab-donations" type="button" onclick="switchMainTab('donations')" class="desktop-nav-btn whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-emerald-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-hand-holding-heart text-[11px] text-emerald-600"></i>
+                    <span>Donasi</span>
+                </button>
+                <button id="desktop-tab-events" type="button" onclick="switchMainTab('events')" class="desktop-nav-btn whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-calendar-check text-[11px] text-amber-500"></i>
+                    <span>Meeting</span>
+                    <span id="desktopEventBadgeCount" class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight tabular-nums">2</span>
+                </button>
+                <button type="button" onclick="openUserManagementModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-violet-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-users-gear text-[11px] text-violet-600"></i>
+                    <span>User</span>
+                </button>
+                <button type="button" onclick="openSettingsModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-sliders text-[11px] text-slate-600"></i>
+                    <span>Setting</span>
+                </button>
+            </nav>
+
+            <!-- Zone 3: Search (xl+), Notif, Blast & Profile -->
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button id="notifMuteToggleBtn" type="button" onclick="toggleHeaderMuteNotif()" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center transition" title="Suara Notifikasi Aktif (Klik untuk Mute)">
+                <div class="hidden xl:flex items-center bg-slate-100/90 rounded-full px-3 py-1.5 w-40 2xl:w-52 border border-slate-200/60 focus-within:border-indigo-500 focus-within:bg-white focus-within:shadow-xs transition">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2 shrink-0"></i>
+                    <input id="globalSearchInput" oninput="handleSearch(this.value)" type="text" placeholder="Cari anggota, cerita..." class="bg-transparent text-xs w-full min-w-0 outline-none text-slate-700 placeholder:text-slate-400">
+                </div>
+
+                <button id="notifMuteToggleBtn" type="button" onclick="toggleHeaderMuteNotif()" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center shrink-0 transition" title="Suara Notifikasi Aktif (Klik untuk Mute)">
                     <i id="notifMuteToggleIcon" class="fa-solid fa-bell text-xs"></i>
                 </button>
 
-                <button id="headerBlastBtn" onclick="openModal('blastModal')" class="w-9 h-9 rounded-full bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 flex items-center justify-center transition" title="Kirim Info Blast">
+                <button id="headerBlastBtn" onclick="openModal('blastModal')" class="w-9 h-9 rounded-full bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 flex items-center justify-center shrink-0 transition" title="Kirim Info Blast">
                     <i class="fa-solid fa-bullhorn text-xs"></i>
                 </button>
 
-                <div id="profileDropdownWrapper" class="relative">
+                <div id="profileDropdownWrapper" class="relative shrink-0">
                     <button onclick="toggleProfileDropdown(event)" title="Menu Akun" class="flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white pl-1.5 pr-2.5 py-1 rounded-full shadow-sm shadow-indigo-500/20 transition">
                         <span id="currentUserInitials" class="w-7 h-7 rounded-full bg-white text-indigo-700 font-display font-extrabold text-xs flex items-center justify-center">BW</span>
                         <i class="fa-solid fa-chevron-down text-[10px] text-white/90"></i>
                     </button>
 
                     <!-- Dropdown Akun Sederhana -->
-                    <div id="profileDropdownMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 p-2.5 z-50">
+                    <div id="profileDropdownMenu" class="hidden absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200/90 p-2.5 z-50">
                         <div class="px-2.5 py-2 border-b border-slate-100 mb-2 space-y-1">
                             <div class="flex items-center justify-between gap-2">
                                 <span id="dropdownActiveFullName" class="text-xs font-extrabold text-indigo-700 truncate">Budi Wijaya</span>
@@ -133,61 +161,106 @@
     </header>
 
     <!-- Main 3-Column Layout -->
-    <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <main class="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-6 pt-3.5 sm:pt-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
 
         <!-- Left Sidebar: Profil & Silsilah Keluarga -->
-        <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-20 max-h-[calc(100vh-9.5rem)] overflow-y-auto overscroll-contain pr-1 pb-2">
+        <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain pr-1 pb-2">
             <!-- Kartu Profil Aktif -->
-            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 text-center relative overflow-hidden">
-                <div class="h-16 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 -mx-5 -mt-5 mb-8"></div>
+            <div class="bg-white rounded-2xl p-4 xl:p-5 shadow-sm border border-slate-200/70 text-center relative overflow-hidden">
+                <div class="h-16 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 -mx-4 xl:-mx-5 -mt-4 xl:-mt-5 mb-8"></div>
                 <div class="relative -mt-14 mb-2 inline-block">
                     <img id="sideUserAvatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Budi&backgroundColor=b6e3f4" alt="Profil" class="w-16 h-16 rounded-full border-4 border-white shadow-md bg-white object-cover mx-auto">
                     <span id="sideUserGenBadge" class="absolute -bottom-1 -right-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full border-2 border-white shadow-2xs">Gen 1</span>
                 </div>
-                <h2 id="sideUserName" class="font-display font-extrabold text-base text-slate-800">Budi Wijaya</h2>
+                <h2 id="sideUserName" class="font-display font-extrabold text-base text-slate-800 truncate px-1">Budi Wijaya</h2>
                 <div class="flex flex-wrap items-center justify-center gap-1 mt-1">
                     <span id="sideUserGenderBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-bold">♂ Laki-laki</span>
                     <div id="sideUserDeceasedBadge" class="hidden"></div>
                 </div>
-                <p id="sideUserRole" class="text-xs text-slate-500 mt-1">Anak ke-1</p>
+                <p id="sideUserRole" class="text-xs text-slate-500 mt-1 truncate">Anak ke-1</p>
                 <p id="sideUserBirthDate" class="text-[11px] text-rose-600 font-semibold mt-1">
                     <i class="fa-solid fa-cake-candles mr-1"></i><span>15 Mei 1978</span>
                 </p>
 
-                <div class="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-100">
-                    <button onclick="openEditProfileModal()" class="py-2 px-2.5 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 text-indigo-700 border border-indigo-200/60 text-xs font-bold transition">
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-1.5 xl:gap-2 mt-4 pt-3 border-t border-slate-100">
+                    <button onclick="openEditProfileModal()" class="py-2 px-2 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 hover:from-indigo-100 hover:to-violet-100 text-indigo-700 border border-indigo-200/60 text-xs font-bold whitespace-nowrap transition">
                         <i class="fa-solid fa-user-pen mr-1"></i>Edit Profil
                     </button>
-                    <button type="button" onclick="switchMainTab('donations')" class="py-2 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-xs font-bold transition">
+                    <button type="button" onclick="switchMainTab('donations')" class="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-xs font-bold whitespace-nowrap transition">
                         <i class="fa-solid fa-hand-holding-heart mr-1"></i>Donasi
                     </button>
                 </div>
             </div>
 
             <!-- Widget Silsilah Keluarga (Posisi User & Keturunan ke Bawah) -->
-            <div id="widgetInfografisCard" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-3.5">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="font-display font-extrabold text-sm text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-sitemap text-indigo-600"></i> Silsilah Keluarga
+            <div id="widgetInfografisCard" class="bg-white rounded-2xl p-4 xl:p-5 shadow-sm border border-slate-200/70 space-y-3">
+                <div class="flex items-center justify-between gap-1.5">
+                    <h3 class="font-display font-extrabold text-[13px] xl:text-sm text-slate-800 flex items-center gap-1.5 min-w-0">
+                        <i class="fa-solid fa-sitemap text-indigo-600 shrink-0"></i>
+                        <span class="truncate">Silsilah Keluarga</span>
                     </h3>
-                    <button type="button" onclick="switchMainTab('tree')" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-2 py-0.5 rounded-full transition cursor-pointer">Pohon Penuh</button>
+                    <button type="button" onclick="switchMainTab('tree')" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 transition cursor-pointer">Pohon<span class="hidden xl:inline"> Penuh</span></button>
                 </div>
-                <div id="dynamicGenderStatsRow" class="grid grid-cols-2 gap-2"></div>
+                <div id="dynamicGenderStatsRow" class="grid grid-cols-1 xl:grid-cols-2 gap-1.5 xl:gap-2"></div>
                 <div id="dynamicGenInfographicList" class="space-y-2 text-xs"></div>
             </div>
         </aside>
 
         <!-- Center Content: Feed, Silsilah Tree, Events -->
-        <section class="lg:col-span-6 space-y-4 min-w-0">
+        <section class="lg:col-span-9 xl:col-span-6 space-y-3.5 sm:space-y-4 min-w-0">
+
+            <!-- Bar Akses Cepat Perangkat HP & Tablet (< 1280px) -->
+            <div id="adaptiveQuickBar" class="xl:hidden space-y-2.5">
+                <!-- Search Mobile & Tablet (< xl) -->
+                <div class="flex items-center gap-2">
+                    <div class="flex-1 min-w-0 flex items-center bg-white rounded-2xl px-3.5 py-2.5 shadow-sm border border-slate-200/70 focus-within:border-indigo-500 transition">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2 shrink-0"></i>
+                        <input oninput="handleSearch(this.value)" type="text" placeholder="Cari anggota, @mention, atau cerita..." class="bg-transparent text-xs w-full min-w-0 outline-none text-slate-700 placeholder:text-slate-400">
+                    </div>
+                    <button type="button" onclick="toggleMobileChat()" class="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0 whitespace-nowrap transition active:scale-95">
+                        <i class="fa-solid fa-comments"></i>
+                        <span>Grup &amp; DM</span>
+                    </button>
+                </div>
+
+                <!-- Ringkasan Profil & Silsilah HP (< lg) -->
+                <div class="lg:hidden bg-white rounded-2xl p-2.5 sm:p-3 shadow-sm border border-slate-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <img id="mobileQuickAvatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Budi&backgroundColor=b6e3f4" alt="Profil" class="w-9 h-9 rounded-full border-2 border-indigo-200 bg-white object-cover shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <span id="mobileQuickName" class="block font-display font-extrabold text-xs text-slate-800 truncate">Budi Wijaya</span>
+                                <div class="flex items-center gap-1 min-w-0 mt-0.5">
+                                    <span class="bg-amber-100 text-amber-800 border border-amber-200/80 text-[9px] font-extrabold px-1.5 py-0.2 rounded-full shrink-0 whitespace-nowrap">Gen 1</span>
+                                    <p id="mobileQuickGenderRole" class="text-[10px] text-slate-500 truncate">♂ Laki-laki</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openEditProfileModal()" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px] font-bold whitespace-nowrap transition">
+                                <i class="fa-solid fa-user-pen mr-1"></i>Profil
+                            </button>
+                            <button id="mobileSilsilahToggleBtn" type="button" onclick="toggleMobileSilsilahCard()" aria-expanded="false" class="px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-[11px] font-bold whitespace-nowrap flex items-center gap-1 transition">
+                                <i class="fa-solid fa-sitemap"></i>
+                                <span>Silsilah</span>
+                                <i id="mobileSilsilahChevron" class="fa-solid fa-chevron-down text-[9px] transition-transform"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="mobileSilsilahDrawer" class="hidden pt-2.5 border-t border-slate-100 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-800">Silsilah Keluarga</span>
+                            <button type="button" onclick="switchMainTab('tree')" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-2.5 py-1 rounded-full whitespace-nowrap transition">Buka Pohon Penuh</button>
+                        </div>
+                        <div id="mobileGenderStatsRow" class="grid grid-cols-2 gap-2"></div>
+                        <div id="mobileGenInfographicList" class="space-y-2 text-xs"></div>
+                    </div>
+                </div>
+            </div>
 
             <!-- TAB 1: BERANDA SOSIAL (DASHBOARD) -->
             <div id="view-feed" class="space-y-4">
-                <!-- Search Mobile -->
-                <div class="md:hidden flex items-center bg-white rounded-2xl px-3.5 py-2.5 shadow-sm border border-slate-200/70 focus-within:border-indigo-500 transition">
-                    <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2"></i>
-                    <input oninput="handleSearch(this.value)" type="text" placeholder="Cari anggota, @mention, atau cerita..." class="bg-transparent text-xs w-full outline-none text-slate-700 placeholder:text-slate-400">
-                </div>
-
                 <!-- Notifikasi Ulang Tahun Hari Ini (Hanya di Dashboard) -->
                 <div id="birthdayBannerContainer" class="hidden"></div>
 
@@ -243,19 +316,19 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="togglePhotoInput()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+                        <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                            <button type="button" onclick="togglePhotoInput()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold whitespace-nowrap transition">
                                 <i class="fa-solid fa-camera"></i> Kamera / Galeri
                             </button>
-                            <button type="button" onclick="triggerMentionPicker()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition" title="Mention Anggota Keluarga">
+                            <button type="button" onclick="triggerMentionPicker()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold whitespace-nowrap transition" title="Mention Anggota Keluarga">
                                 @ Mention
                             </button>
-                            <button type="button" onclick="openEmojiPicker('postInputText', event)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition" title="Pilih Emoji Lengkap ala WA">
+                            <button type="button" onclick="openEmojiPicker('postInputText', event)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold whitespace-nowrap transition" title="Pilih Emoji Lengkap ala WA">
                                 <i class="fa-regular fa-face-smile text-sm"></i> Emoji
                             </button>
-                            <div id="composerFrequentEmojis" class="flex items-center gap-0.5 bg-slate-50 border border-slate-200/70 rounded-xl px-1.5 py-0.5" title="Emoji paling sering dipakai"></div>
+                            <div id="composerFrequentEmojis" class="flex items-center gap-0.5 bg-slate-50 border border-slate-200/70 rounded-xl px-1.5 py-0.5 max-w-full overflow-x-auto no-scrollbar" title="Emoji paling sering dipakai"></div>
                         </div>
-                        <button type="button" onclick="createNewPost()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition active:scale-95">
+                        <button type="button" onclick="createNewPost()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-4 sm:px-5 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 whitespace-nowrap transition active:scale-95 ml-auto sm:ml-0">
                             Posting <i class="fa-solid fa-paper-plane ml-1"></i>
                         </button>
                     </div>
@@ -282,16 +355,16 @@
                             </h2>
                             <p class="text-xs text-slate-500 mt-0.5">Lihat bagan struktur silsilah antar generasi atau daftar kartu anggota.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80" role="tablist" aria-label="Mode tampilan silsilah">
-                                <button type="button" id="treeModeBtn-graph" onclick="setTreeViewMode('graph')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition flex items-center gap-1.5">
+                        <div class="flex flex-wrap items-center gap-2 max-w-full">
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 max-w-full overflow-x-auto no-scrollbar" role="tablist" aria-label="Mode tampilan silsilah">
+                                <button type="button" id="treeModeBtn-graph" onclick="setTreeViewMode('graph')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                     <i class="fa-solid fa-diagram-project text-[11px]"></i> Grafik Struktur
                                 </button>
-                                <button type="button" id="treeModeBtn-cards" onclick="setTreeViewMode('cards')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-700 transition flex items-center gap-1.5">
+                                <button type="button" id="treeModeBtn-cards" onclick="setTreeViewMode('cards')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-700 transition flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                     <i class="fa-solid fa-id-card text-[11px]"></i> Daftar Kartu
                                 </button>
                             </div>
-                            <button type="button" onclick="openUserManagementModal(true)" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-xs transition shrink-0">
+                            <button type="button" onclick="openUserManagementModal(true)" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-xs transition shrink-0 whitespace-nowrap">
                                 <i class="fa-solid fa-user-plus mr-1"></i> Tambah
                             </button>
                         </div>
@@ -382,7 +455,7 @@
         </section>
 
         <!-- Right Sidebar: Direct Message & Grup Khusus Keluarga -->
-        <aside id="chatSidebar" class="hidden xl:flex xl:col-span-3 flex-col h-[calc(100vh-9.5rem)] sticky top-20 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden overscroll-contain">
+        <aside id="chatSidebar" class="hidden xl:flex xl:col-span-3 flex-col xl:h-[calc(100vh-6rem)] xl:sticky xl:top-20 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden overscroll-contain">
             <div class="p-3 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="relative shrink-0">
@@ -456,38 +529,40 @@
         </aside>
     </main>
 
-    <!-- ================= BOTTOM NAVIGATION TAB BAR (6 MENU RAPI & SEJAJAR) ================= -->
-    <nav id="bottomTabBar" aria-label="Menu Navigasi Bawah" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] px-1.5 py-1.5">
-        <div class="max-w-3xl mx-auto grid grid-cols-6 items-center gap-1 text-center">
-            <button id="bottom-tab-feed" onclick="switchMainTab('feed')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-indigo-600 bg-indigo-50 transition active:scale-95">
+    <!-- ================= BOTTOM NAVIGATION TAB BAR (OTOMATIS DI HP & TABLET < 1024px) ================= -->
+    <nav id="bottomTabBar" aria-label="Menu Navigasi Bawah" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] px-1 sm:px-3 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+        <div class="max-w-2xl mx-auto grid grid-flow-col auto-cols-fr items-center gap-0.5 sm:gap-1.5 text-center">
+            <button id="bottom-tab-feed" onclick="switchMainTab('feed')" class="bottom-nav-btn min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-indigo-600 bg-indigo-50 transition active:scale-95">
                 <i class="fa-solid fa-house text-sm sm:text-base"></i>
-                <span class="text-[10px] font-extrabold mt-0.5 truncate max-w-full">Beranda</span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-extrabold mt-0.5 whitespace-nowrap">Beranda</span>
             </button>
 
-            <button id="bottom-tab-tree" onclick="switchMainTab('tree')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
+            <button id="bottom-tab-tree" onclick="switchMainTab('tree')" class="bottom-nav-btn min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-sitemap text-sm sm:text-base"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Silsilah</span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Silsilah</span>
             </button>
 
-            <button id="bottom-tab-donations" onclick="switchMainTab('donations')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-slate-50 transition active:scale-95 relative">
+            <button id="bottom-tab-donations" onclick="switchMainTab('donations')" class="bottom-nav-btn min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-slate-50 transition active:scale-95 relative">
                 <i class="fa-solid fa-hand-holding-heart text-sm sm:text-base text-emerald-600"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Donasi</span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Donasi</span>
             </button>
 
-            <button id="bottom-tab-events" onclick="switchMainTab('events')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95 relative">
-                <i class="fa-solid fa-calendar-check text-sm sm:text-base text-amber-500"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Meeting</span>
-                <span id="eventBadgeCount" class="absolute top-0.5 right-2 bg-rose-500 text-white text-[9px] font-extrabold px-1.5 rounded-full leading-tight">2</span>
+            <button id="bottom-tab-events" onclick="switchMainTab('events')" class="bottom-nav-btn min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95 relative">
+                <span class="relative inline-flex items-center justify-center">
+                    <i class="fa-solid fa-calendar-check text-sm sm:text-base text-amber-500"></i>
+                    <span id="eventBadgeCount" class="absolute -top-1.5 -right-2.5 bg-rose-500 text-white text-[9px] font-extrabold px-1 rounded-full leading-tight tabular-nums">2</span>
+                </span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Meeting</span>
             </button>
 
-            <button onclick="openUserManagementModal()" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-slate-50 transition active:scale-95">
+            <button onclick="openUserManagementModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-users-gear text-sm sm:text-base text-violet-600"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">User</span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">User</span>
             </button>
 
-            <button onclick="openSettingsModal()" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
+            <button onclick="openSettingsModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-sliders text-sm sm:text-base text-slate-600"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Setting</span>
+                <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Setting</span>
             </button>
         </div>
     </nav>
@@ -496,15 +571,15 @@
     <!-- ================= MODALS ================= -->
 
     <!-- Modal 1: Video Call -->
-    <div id="videoCallModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl text-white">
-            <div class="px-5 py-3.5 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                    <h3 id="callRoomTitle" class="font-display font-bold text-sm sm:text-base">Video Call: Grup Keluarga Besar</h3>
-                    <span id="callTimer" class="text-xs bg-black/25 px-2.5 py-0.5 rounded-full font-mono text-white">00:00</span>
+    <div id="videoCallModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-3xl overflow-hidden shadow-2xl text-white max-h-[92dvh] flex flex-col">
+            <div class="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+                    <h3 id="callRoomTitle" class="font-display font-bold text-sm sm:text-base truncate min-w-0">Video Call: Grup Keluarga Besar</h3>
+                    <span id="callTimer" class="text-xs bg-black/25 px-2.5 py-0.5 rounded-full font-mono text-white shrink-0">00:00</span>
                 </div>
-                <button onclick="endVideoCall()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button onclick="endVideoCall()" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white shrink-0"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
             <div class="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-900">
@@ -596,7 +671,7 @@
                     <label class="font-bold text-slate-700 block mb-1">Judul Acara / Meeting</label>
                     <input id="meetTitleInput" type="text" placeholder="Contoh: Arisan Keluarga & Rencana Liburan" class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label class="font-bold text-slate-700 block mb-1">Tanggal</label>
                         <input id="meetDateInput" type="date" class="w-full bg-slate-100 rounded-xl px-3 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
@@ -709,7 +784,7 @@
                             <select id="manageUserRelatedId" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500"></select>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                             <label class="font-bold text-slate-700 block mb-1">Kota Domisili</label>
                             <input type="text" id="manageUserCity" placeholder="Bandung" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
@@ -1063,7 +1138,7 @@
                     <label class="font-bold text-slate-700 block mb-1">Keterangan / Tujuan</label>
                     <textarea id="donationDescInput" rows="2" placeholder="Jelaskan tujuan penggalangan dana keluarga ini..." class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"></textarea>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label class="font-bold text-slate-700 block mb-1">Target Dana (Rp)</label>
                         <input type="number" id="donationTargetInput" min="0" step="10000" placeholder="5000000" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
@@ -1671,9 +1746,9 @@
     </div>
 
     <!-- Toast Notification -->
-    <div id="toastNotification" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border border-white/10 flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none">
-        <i class="fa-solid fa-circle-check text-emerald-400"></i>
-        <span id="toastMessage">Berhasil!</span>
+    <div id="toastNotification" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-slate-900/95 backdrop-blur-md text-white px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border border-white/10 flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none">
+        <i class="fa-solid fa-circle-check text-emerald-400 shrink-0"></i>
+        <span id="toastMessage" class="truncate">Berhasil!</span>
     </div>
 
     <script type="module">
@@ -3154,6 +3229,19 @@
                 }
             }
 
+            const mqAvatar = document.getElementById('mobileQuickAvatar');
+            if (mqAvatar) mqAvatar.src = currentUser.avatar;
+            const mqName = document.getElementById('mobileQuickName');
+            if (mqName) mqName.innerText = currentUser.name;
+            const mqRole = document.getElementById('mobileQuickGenderRole');
+            if (mqRole) {
+                const gMeta = getGenderMeta(currentUser.gender, `${currentUser.deceasedTitle || ''} ${currentUser.role || ''} ${currentUser.name || ''}`);
+                const parts = [`${gMeta.symbol} ${gMeta.label}`];
+                if (currentUser.role) parts.push(currentUser.role);
+                if (currentUser.isDeceased) parts.push(getDeceasedTitle(currentUser));
+                mqRole.innerText = parts.join(' • ');
+            }
+
             document.getElementById('sideUserRole').innerText = currentUser.role || 'Anggota Keluarga';
             document.getElementById('sideUserGenBadge').innerText = 'Gen 1';
             document.getElementById('sideUserGenBadge').removeAttribute('title');
@@ -3407,6 +3495,9 @@
 
             const bottomTabEvents = document.getElementById('bottom-tab-events');
             if (bottomTabEvents) bottomTabEvents.classList.toggle('hidden', !appSettings.showEvents);
+
+            const desktopTabEvents = document.getElementById('desktop-tab-events');
+            if (desktopTabEvents) desktopTabEvents.classList.toggle('hidden', !appSettings.showEvents);
 
             const chatSide = document.getElementById('chatSidebar');
             if (chatSide) {
@@ -4111,85 +4202,98 @@
             showToast('Profil Anda berhasil diperbarui!');
         };
 
+        window.toggleMobileSilsilahCard = function() {
+            const drawer = document.getElementById('mobileSilsilahDrawer');
+            const chevron = document.getElementById('mobileSilsilahChevron');
+            const btn = document.getElementById('mobileSilsilahToggleBtn');
+            if (!drawer) return;
+            const willOpen = drawer.classList.contains('hidden');
+            drawer.classList.toggle('hidden', !willOpen);
+            if (chevron) chevron.classList.toggle('rotate-180', willOpen);
+            if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        };
+
         // --- 8. SILSILAH KELUARGA PERSPEKTIF USER (GEN 1 KE BAWAH) ---
         function renderInfografisSidebar() {
             const persp = buildUserSidebarSilsilah(familyMembers, currentUser?.id);
             const counts = persp.downwardGenderCounts || persp.genderCounts;
             const downwardList = persp.downwardBranchMembers || persp.gen1;
 
+            const genderHtml = `
+                <button type="button" onclick="openUserBranchBreakdown('male')" class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-[11px] font-bold transition cursor-pointer min-w-0" title="Lihat anggota Laki-laki">
+                    <span class="truncate">♂ Laki-laki</span>
+                    <span class="bg-white/90 px-1.5 py-0.2 rounded-full text-[10px] shrink-0">${counts.male}</span>
+                </button>
+                <button type="button" onclick="openUserBranchBreakdown('female')" class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer min-w-0" title="Lihat anggota Perempuan">
+                    <span class="truncate">♀ Perempuan</span>
+                    <span class="bg-white/90 px-1.5 py-0.2 rounded-full text-[10px] shrink-0">${counts.female}</span>
+                </button>
+            `;
+
             const genderStatsEl = document.getElementById('dynamicGenderStatsRow');
-            if (genderStatsEl) {
-                genderStatsEl.innerHTML = `
-                    <button type="button" onclick="openUserBranchBreakdown('male')" class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-[11px] font-bold transition cursor-pointer" title="Lihat anggota Laki-laki">
-                        <span>♂ Laki-laki</span>
-                        <span class="bg-white/90 px-1.5 py-0.2 rounded-full text-[10px]">${counts.male}</span>
-                    </button>
-                    <button type="button" onclick="openUserBranchBreakdown('female')" class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer" title="Lihat anggota Perempuan">
-                        <span>♀ Perempuan</span>
-                        <span class="bg-white/90 px-1.5 py-0.2 rounded-full text-[10px]">${counts.female}</span>
-                    </button>
+            if (genderStatsEl) genderStatsEl.innerHTML = genderHtml;
+            const mobileGenderStatsEl = document.getElementById('mobileGenderStatsRow');
+            if (mobileGenderStatsEl) mobileGenderStatsEl.innerHTML = genderHtml;
+
+            const totalBranch = Math.max(1, downwardList.length);
+            const previewNames = (arr) => {
+                if (!arr.length) return 'Belum ada data';
+                const names = arr.slice(0, 2).map(m => m.name.split(' ')[0]);
+                return arr.length > 2 ? `${names.join(', ')} +${arr.length - 2}` : names.join(', ');
+            };
+
+            const gen1Pct = Math.round((persp.gen1.length / totalBranch) * 100);
+
+            let html = `
+                <button type="button" onclick="openUserBranchBreakdown('gen1')" class="w-full text-left p-2.5 rounded-xl bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-200/70 transition group cursor-pointer">
+                    <div class="flex justify-between items-center font-semibold mb-1 gap-1">
+                        <span class="text-indigo-900 font-bold truncate">Gen 1</span>
+                        <span class="text-indigo-700 font-bold bg-white px-2 py-0.5 rounded-full text-[11px] border border-indigo-200/70 shrink-0">${persp.gen1.length} Orang <i class="fa-solid fa-chevron-right text-[9px] ml-0.5 opacity-70"></i></span>
+                    </div>
+                    <p class="text-[10px] text-indigo-700/80 truncate mb-1.5">${escapeHtml(previewNames(persp.gen1))}</p>
+                    <div class="w-full h-1.5 bg-indigo-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-indigo-500 to-violet-600 rounded-full transition-all" style="width: ${Math.max(12, gen1Pct)}%"></div>
+                    </div>
+                </button>
+            `;
+
+            const paletteShades = [
+                'bg-gradient-to-r from-emerald-500 to-teal-600',
+                'bg-gradient-to-r from-amber-500 to-orange-500',
+                'bg-gradient-to-r from-rose-500 to-pink-600',
+                'bg-gradient-to-r from-violet-500 to-indigo-500'
+            ];
+
+            if (persp.descendantGens.length === 0) {
+                html += `
+                    <div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Gen 2 (Anak)</span>
+                        <span class="font-bold text-slate-400">0 Orang</span>
+                    </div>
                 `;
+            } else {
+                persp.descendantGens.forEach((dg, idx) => {
+                    const pct = Math.round((dg.members.length / totalBranch) * 100);
+                    const label = dg.gen === 2 ? 'Gen 2 (Anak)' : dg.gen === 3 ? 'Gen 3 (Cucu)' : dg.gen === 4 ? 'Gen 4 (Cicit)' : `Gen ${dg.gen}`;
+                    html += `
+                        <button type="button" onclick="openUserBranchBreakdown('desc', ${dg.gen})" class="w-full text-left p-2 -mx-0 rounded-xl hover:bg-emerald-50/80 border border-slate-200/60 hover:border-emerald-200/70 transition group cursor-pointer">
+                            <div class="flex justify-between items-center font-semibold mb-1 gap-1">
+                                <span class="text-slate-700 group-hover:text-emerald-700 transition truncate">${label}</span>
+                                <span class="text-emerald-700 font-bold bg-emerald-50 group-hover:bg-white px-2 py-0.5 rounded-full text-[11px] border border-emerald-200/60 shrink-0">${dg.members.length} Orang <i class="fa-solid fa-chevron-right text-[9px] ml-0.5 opacity-70"></i></span>
+                            </div>
+                            <p class="text-[10px] text-slate-500 truncate mb-1">${escapeHtml(previewNames(dg.members))}</p>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${paletteShades[idx % paletteShades.length]} rounded-full transition-all" style="width: ${pct}%"></div>
+                            </div>
+                        </button>
+                    `;
+                });
             }
 
             const genListEl = document.getElementById('dynamicGenInfographicList');
-            if (genListEl) {
-                const totalBranch = Math.max(1, downwardList.length);
-                const previewNames = (arr) => {
-                    if (!arr.length) return 'Belum ada data';
-                    const names = arr.slice(0, 2).map(m => m.name.split(' ')[0]);
-                    return arr.length > 2 ? `${names.join(', ')} +${arr.length - 2}` : names.join(', ');
-                };
-
-                const gen1Pct = Math.round((persp.gen1.length / totalBranch) * 100);
-
-                let html = `
-                    <button type="button" onclick="openUserBranchBreakdown('gen1')" class="w-full text-left p-2.5 rounded-xl bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-200/70 transition group cursor-pointer">
-                        <div class="flex justify-between items-center font-semibold mb-1 gap-1">
-                            <span class="text-indigo-900 font-bold truncate">Gen 1</span>
-                            <span class="text-indigo-700 font-bold bg-white px-2 py-0.5 rounded-full text-[11px] border border-indigo-200/70 shrink-0">${persp.gen1.length} Orang <i class="fa-solid fa-chevron-right text-[9px] ml-0.5 opacity-70"></i></span>
-                        </div>
-                        <p class="text-[10px] text-indigo-700/80 truncate mb-1.5">${escapeHtml(previewNames(persp.gen1))}</p>
-                        <div class="w-full h-1.5 bg-indigo-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-gradient-to-r from-indigo-500 to-violet-600 rounded-full transition-all" style="width: ${Math.max(12, gen1Pct)}%"></div>
-                        </div>
-                    </button>
-                `;
-
-                const paletteShades = [
-                    'bg-gradient-to-r from-emerald-500 to-teal-600',
-                    'bg-gradient-to-r from-amber-500 to-orange-500',
-                    'bg-gradient-to-r from-rose-500 to-pink-600',
-                    'bg-gradient-to-r from-violet-500 to-indigo-500'
-                ];
-
-                if (persp.descendantGens.length === 0) {
-                    html += `
-                        <div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
-                            <span>Gen 2 (Anak)</span>
-                            <span class="font-bold text-slate-400">0 Orang</span>
-                        </div>
-                    `;
-                } else {
-                    persp.descendantGens.forEach((dg, idx) => {
-                        const pct = Math.round((dg.members.length / totalBranch) * 100);
-                        const label = dg.gen === 2 ? 'Gen 2 (Anak)' : dg.gen === 3 ? 'Gen 3 (Cucu)' : dg.gen === 4 ? 'Gen 4 (Cicit)' : `Gen ${dg.gen}`;
-                        html += `
-                            <button type="button" onclick="openUserBranchBreakdown('desc', ${dg.gen})" class="w-full text-left p-2 -mx-0 rounded-xl hover:bg-emerald-50/80 border border-slate-200/60 hover:border-emerald-200/70 transition group cursor-pointer">
-                                <div class="flex justify-between items-center font-semibold mb-1 gap-1">
-                                    <span class="text-slate-700 group-hover:text-emerald-700 transition truncate">${label}</span>
-                                    <span class="text-emerald-700 font-bold bg-emerald-50 group-hover:bg-white px-2 py-0.5 rounded-full text-[11px] border border-emerald-200/60 shrink-0">${dg.members.length} Orang <i class="fa-solid fa-chevron-right text-[9px] ml-0.5 opacity-70"></i></span>
-                                </div>
-                                <p class="text-[10px] text-slate-500 truncate mb-1">${escapeHtml(previewNames(dg.members))}</p>
-                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full ${paletteShades[idx % paletteShades.length]} rounded-full transition-all" style="width: ${pct}%"></div>
-                                </div>
-                            </button>
-                        `;
-                    });
-                }
-
-                genListEl.innerHTML = html;
-            }
+            if (genListEl) genListEl.innerHTML = html;
+            const mobileGenListEl = document.getElementById('mobileGenInfographicList');
+            if (mobileGenListEl) mobileGenListEl.innerHTML = html;
         }
 
         window.openUserBranchBreakdown = function(kind, genNum = null) {
@@ -5442,6 +5546,12 @@
                     bottomBtn.classList.remove('text-indigo-600', 'bg-indigo-50', 'text-emerald-700', 'bg-emerald-50');
                     bottomBtn.classList.add('text-slate-500');
                 }
+
+                const desktopBtn = document.getElementById(`desktop-tab-${t}`);
+                if (desktopBtn) {
+                    desktopBtn.classList.remove('bg-white', 'shadow-2xs', 'text-indigo-700', 'text-emerald-700', 'font-extrabold');
+                    desktopBtn.classList.add('text-slate-600', 'font-bold');
+                }
             });
 
             const activeView = document.getElementById(`view-${tabName}`);
@@ -5455,6 +5565,13 @@
                     activeBottomBtn.classList.add('text-indigo-600', 'bg-indigo-50');
                 }
                 activeBottomBtn.classList.remove('text-slate-500');
+            }
+
+            const activeDesktopBtn = document.getElementById(`desktop-tab-${tabName}`);
+            if (activeDesktopBtn) {
+                activeDesktopBtn.classList.remove('text-slate-600', 'font-bold');
+                activeDesktopBtn.classList.add('bg-white', 'shadow-2xs', 'font-extrabold');
+                activeDesktopBtn.classList.add(tabName === 'donations' ? 'text-emerald-700' : 'text-indigo-700');
             }
 
             if (tabName === 'donations') {
@@ -5687,53 +5804,53 @@
                     const totalReacts = Object.values(post.reactions).reduce((a, b) => a + b, 0);
                     return `
                     <article class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/70 space-y-3.5 transition hover:shadow-md">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <img src="${post.authorAvatar}" alt="${escapeHtml(post.authorName)}" class="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 object-cover">
-                                <div>
-                                    <h4 class="font-display font-bold text-sm text-slate-800">${escapeHtml(post.authorName)}</h4>
-                                    <p class="text-[11px] text-slate-500 font-medium">${escapeHtml(post.authorRole)} • ${escapeHtml(post.time)}</p>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                <img src="${post.authorAvatar}" alt="${escapeHtml(post.authorName)}" class="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 object-cover shrink-0">
+                                <div class="min-w-0">
+                                    <h4 class="font-display font-bold text-sm text-slate-800 truncate">${escapeHtml(post.authorName)}</h4>
+                                    <p class="text-[11px] text-slate-500 font-medium truncate">${escapeHtml(post.authorRole)} • ${escapeHtml(post.time)}</p>
                                 </div>
                             </div>
-                            <button onclick="selectChatTarget('dm', '${post.authorName.replace(/'/g, "\\'")}', '${post.authorId}')" class="text-xs text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-full font-bold transition" title="Kirim DM ke ${escapeHtml(post.authorName)}">
+                            <button onclick="selectChatTarget('dm', '${post.authorName.replace(/'/g, "\\'")}', '${post.authorId}')" class="text-xs text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-full font-bold whitespace-nowrap shrink-0 transition" title="Kirim DM ke ${escapeHtml(post.authorName)}">
                                 <i class="fa-solid fa-paper-plane mr-1"></i> DM
                             </button>
                         </div>
 
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${formatContentWithMentions(post.content)}</p>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">${formatContentWithMentions(post.content)}</p>
 
                         ${post.image ? `
                             <div class="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/70">
-                                <img src="${post.image}" onerror="this.src='https://placehold.co/800x450/eef2ff/4f46e5?text=Momen+Keluarga+Wijaya'" alt="Momen Keluarga" class="w-full max-h-80 object-cover">
+                                <img src="${post.image}" onerror="this.src='https://placehold.co/800x450/eef2ff/4f46e5?text=Momen+Keluarga'" alt="Momen Keluarga" class="w-full max-h-80 object-cover">
                             </div>
                         ` : ''}
 
-                        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                            <div class="flex items-center gap-1">
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 gap-2">
+                            <div class="flex items-center gap-1 shrink-0">
                                 <span>👍❤️🎉</span>
                                 <span class="font-semibold">${totalReacts} Reaksi</span>
                             </div>
-                            <div class="flex items-center gap-3 font-medium">
+                            <div class="flex items-center gap-3 font-medium shrink-0">
                                 <span>${post.comments.length} Komentar</span>
                                 <span>${post.shares} Dibagikan</span>
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-                            <div class="flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl">
+                            <div class="flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl max-w-full overflow-x-auto no-scrollbar">
                                 ${['👍', '❤️', '🥰', '😂', '🎉'].map(emoji => `
-                                    <button onclick="togglePostReaction('${post.id}', '${emoji}')" class="px-2 py-1 rounded-xl text-xs sm:text-sm flex items-center gap-1 transition hover:scale-110 ${post.userReacted === emoji ? 'bg-white shadow-2xs ring-1 ring-indigo-500 font-bold text-indigo-700' : 'opacity-80 hover:opacity-100'}">
+                                    <button onclick="togglePostReaction('${post.id}', '${emoji}')" class="px-2 py-1 rounded-xl text-xs sm:text-sm flex items-center gap-1 shrink-0 transition hover:scale-110 ${post.userReacted === emoji ? 'bg-white shadow-2xs ring-1 ring-indigo-500 font-bold text-indigo-700' : 'opacity-80 hover:opacity-100'}">
                                         <span>${emoji}</span>
                                         <span class="text-[10px]">${post.reactions[emoji] || 0}</span>
                                     </button>
                                 `).join('')}
                             </div>
 
-                            <div class="flex items-center gap-1.5">
-                                <button onclick="focusCommentInput('${post.id}')" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-slate-600 transition">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="focusCommentInput('${post.id}')" class="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-slate-600 whitespace-nowrap transition">
                                     <i class="fa-regular fa-comment-dots mr-1 text-indigo-600"></i> Komentar
                                 </button>
-                                <button onclick="sharePost('${post.id}')" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-slate-600 transition">
+                                <button onclick="sharePost('${post.id}')" class="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-slate-600 whitespace-nowrap transition">
                                     <i class="fa-solid fa-share-nodes mr-1 text-emerald-600"></i> Share
                                 </button>
                             </div>
@@ -5746,7 +5863,7 @@
                                 return `
                                 <div class="flex items-start gap-2 text-xs">
                                     <span class="font-bold text-indigo-700 shrink-0">${escapeHtml(commentAuthor)}:</span>
-                                    <span class="text-slate-700">${formatContentWithMentions(c.text)}</span>
+                                    <span class="text-slate-700 break-words min-w-0">${formatContentWithMentions(c.text)}</span>
                                 </div>
                             `;
                             }).join('')}
@@ -5755,8 +5872,8 @@
                                 <button type="button" onclick="openEmojiPicker('comment-input-${post.id}', event)" class="w-7 h-7 rounded-full bg-white border border-slate-200 hover:bg-amber-50 text-amber-600 flex items-center justify-center text-xs shrink-0 transition" title="Sisipkan Emoji">
                                     <i class="fa-regular fa-face-smile"></i>
                                 </button>
-                                <input id="comment-input-${post.id}" type="text" placeholder="Tulis komentar atau @mention keluarga..." class="flex-1 bg-white rounded-full px-3.5 py-1.5 text-xs outline-none border border-slate-200 focus:border-indigo-500">
-                                <button type="submit" class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] hover:bg-indigo-700 transition">
+                                <input id="comment-input-${post.id}" type="text" placeholder="Tulis komentar atau @mention keluarga..." class="flex-1 min-w-0 bg-white rounded-full px-3.5 py-1.5 text-xs outline-none border border-slate-200 focus:border-indigo-500">
+                                <button type="submit" class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] hover:bg-indigo-700 shrink-0 transition">
                                     <i class="fa-solid fa-paper-plane"></i>
                                 </button>
                             </form>
@@ -6742,22 +6859,36 @@
             }
         };
 
+        const CHAT_MOBILE_OVERLAY_CLASSES = ['fixed', 'inset-x-2', 'sm:inset-x-auto', 'sm:right-4', 'sm:w-[380px]', 'top-[4.25rem]', 'bottom-[4.9rem]', 'lg:bottom-4', 'z-50', 'flex', 'rounded-2xl', 'shadow-2xl', 'border-slate-300'];
+
         window.toggleMobileChat = function() {
             const chatSide = document.getElementById('chatSidebar');
+            if (!chatSide) return;
             if (chatSide.classList.contains('hidden')) {
                 chatSide.classList.remove('hidden');
-                chatSide.classList.add('fixed', 'inset-x-2', 'top-16', 'bottom-20', 'z-50', 'flex', 'rounded-2xl', 'shadow-xl');
+                chatSide.classList.add(...CHAT_MOBILE_OVERLAY_CLASSES);
             } else {
                 chatSide.classList.add('hidden');
-                chatSide.classList.remove('fixed', 'inset-x-2', 'top-16', 'bottom-20', 'z-50', 'flex', 'rounded-2xl', 'shadow-xl');
+                chatSide.classList.remove(...CHAT_MOBILE_OVERLAY_CLASSES);
             }
         };
+
+        window.addEventListener('resize', () => {
+            const chatSide = document.getElementById('chatSidebar');
+            if (!chatSide) return;
+            if (window.innerWidth >= 1280 && chatSide.classList.contains('fixed')) {
+                chatSide.classList.remove(...CHAT_MOBILE_OVERLAY_CLASSES);
+                chatSide.classList.add('hidden');
+            }
+        });
 
         // --- 15. UNDANGAN MEETING & AGENDA KELUARGA ---
         function renderEventsList() {
             const container = document.getElementById('eventsListContainer');
             const badgeCount = document.getElementById('eventBadgeCount');
             if (badgeCount) badgeCount.innerText = familyEvents.length;
+            const desktopBadgeCount = document.getElementById('desktopEventBadgeCount');
+            if (desktopBadgeCount) desktopBadgeCount.innerText = familyEvents.length;
             if (!container) return;
 
             container.innerHTML = familyEvents.map(ev => `
@@ -7438,17 +7569,17 @@
 
             if (statsBar) {
                 statsBar.innerHTML = `
-                    <div class="rounded-xl bg-white py-2 px-1 border border-slate-200/70">
-                        <p class="font-display font-extrabold text-base sm:text-lg text-emerald-600">${openCount}</p>
-                        <p class="text-[10px] font-semibold text-slate-500">Program Aktif</p>
+                    <div class="rounded-xl bg-white py-2 px-1.5 border border-slate-200/70 min-w-0">
+                        <p class="font-display font-extrabold text-sm sm:text-lg text-emerald-600 tabular-nums">${openCount}</p>
+                        <p class="text-[10px] font-semibold text-slate-500 truncate">Program Aktif</p>
                     </div>
-                    <div class="rounded-xl bg-white py-2 px-1 border border-slate-200/70">
-                        <p class="font-display font-extrabold text-sm sm:text-base text-indigo-700 truncate px-1">${formatRupiah(totalCollected)}</p>
-                        <p class="text-[10px] font-semibold text-slate-500">Total Terkumpul</p>
+                    <div class="rounded-xl bg-white py-2 px-1.5 border border-slate-200/70 min-w-0">
+                        <p class="font-display font-extrabold text-xs sm:text-base text-indigo-700 truncate tabular-nums">${formatRupiah(totalCollected)}</p>
+                        <p class="text-[10px] font-semibold text-slate-500 truncate">Total Terkumpul</p>
                     </div>
-                    <div class="rounded-xl bg-white py-2 px-1 border border-slate-200/70">
-                        <p class="font-display font-extrabold text-base sm:text-lg text-amber-600">${totalEntries}</p>
-                        <p class="text-[10px] font-semibold text-slate-500">Total Donasi</p>
+                    <div class="rounded-xl bg-white py-2 px-1.5 border border-slate-200/70 min-w-0">
+                        <p class="font-display font-extrabold text-sm sm:text-lg text-amber-600 tabular-nums">${totalEntries}</p>
+                        <p class="text-[10px] font-semibold text-slate-500 truncate">Total Donasi</p>
                     </div>
                 `;
             }
