@@ -68,8 +68,8 @@
                         <i class="fa-solid fa-people-roof text-lg"></i>
                     </div>
                     <div>
-                        <span class="font-display font-extrabold text-lg sm:text-xl bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent tracking-tight">KeluargaKita</span>
-                        <span class="hidden sm:block text-[10px] font-semibold text-slate-500 -mt-1">Silsilah & Jejaring Keluarga</span>
+                        <span id="headerBrandTitle" class="font-display font-extrabold text-lg sm:text-xl bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-transparent tracking-tight">KeluargaKita</span>
+                        <span id="headerBrandSubtitle" class="hidden sm:block text-[10px] font-semibold text-slate-500 -mt-1">Silsilah & Jejaring Keluarga</span>
                     </div>
                 </div>
 
@@ -80,8 +80,12 @@
                 </div>
             </div>
 
-            <!-- Right Actions: Direct Message, Info Blast & Initial User Login -->
+            <!-- Right Actions: Notif Mute/Sound, Direct Message, Info Blast & Initial User Login -->
             <div class="flex items-center gap-2 shrink-0">
+                <button id="notifMuteToggleBtn" type="button" onclick="toggleHeaderMuteNotif()" class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center transition" title="Suara Notifikasi Aktif (Klik untuk Mute)">
+                    <i id="notifMuteToggleIcon" class="fa-solid fa-bell text-xs"></i>
+                </button>
+
                 <button id="headerBlastBtn" onclick="openModal('blastModal')" class="w-9 h-9 rounded-full bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 flex items-center justify-center transition" title="Kirim Info Blast">
                     <i class="fa-solid fa-bullhorn text-xs"></i>
                 </button>
@@ -119,8 +123,8 @@
     <!-- Main 3-Column Layout -->
     <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-        <!-- Left Sidebar: Profil & Infografis Keluarga -->
-        <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-20">
+        <!-- Left Sidebar: Profil & Silsilah Keluarga -->
+        <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-20 max-h-[calc(100vh-9.5rem)] overflow-y-auto overscroll-contain pr-1 pb-2">
             <!-- Kartu Profil Aktif -->
             <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 text-center relative overflow-hidden">
                 <div class="h-16 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 -mx-5 -mt-5 mb-8"></div>
@@ -135,18 +139,18 @@
                 </p>
 
                 <div class="grid grid-cols-3 gap-2 my-4 pt-3 border-t border-slate-100 text-center">
-                    <div>
+                    <button type="button" onclick="openMemberBreakdownModal('all', 'Semua Anggota')" class="rounded-xl py-1 hover:bg-indigo-50/80 transition cursor-pointer" title="Lihat semua anggota keluarga">
                         <span id="statTotalMembers" class="block font-display font-extrabold text-sm text-indigo-600">8</span>
                         <span class="text-[10px] text-slate-500 font-semibold">Anggota</span>
-                    </div>
-                    <div>
+                    </button>
+                    <button type="button" onclick="switchMainTab('tree')" class="rounded-xl py-1 hover:bg-violet-50/80 transition cursor-pointer" title="Buka pohon silsilah">
                         <span id="statTotalGens" class="block font-display font-extrabold text-sm text-violet-600">3</span>
                         <span class="text-[10px] text-slate-500 font-semibold">Generasi</span>
-                    </div>
-                    <div>
+                    </button>
+                    <button type="button" onclick="openMemberBreakdownModal('all', 'Sebaran Kota')" class="rounded-xl py-1 hover:bg-emerald-50/80 transition cursor-pointer" title="Lihat daftar berdasarkan kota">
                         <span id="statTotalCities" class="block font-display font-extrabold text-sm text-emerald-600">4</span>
                         <span class="text-[10px] text-slate-500 font-semibold">Kota</span>
-                    </div>
+                    </button>
                 </div>
 
                 <div>
@@ -156,17 +160,17 @@
                 </div>
             </div>
 
-            <!-- Widget Infografis Generasi & Sebaran Kota -->
+            <!-- Widget Silsilah Keluarga & Sebaran Kota -->
             <div id="widgetInfografisCard" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-4">
                 <div class="flex items-center justify-between">
                     <h3 class="font-display font-extrabold text-sm text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-pie text-indigo-600"></i> Infografis Keluarga
+                        <i class="fa-solid fa-sitemap text-indigo-600"></i> Silsilah Keluarga
                     </h3>
-                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">Live</span>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">Klik Detail</span>
                 </div>
-                <div id="dynamicGenInfographicList" class="space-y-2.5 text-xs"></div>
+                <div id="dynamicGenInfographicList" class="space-y-1.5 text-xs"></div>
                 <div class="pt-3 border-t border-slate-100">
-                    <p class="text-[11px] font-bold text-slate-500 mb-2">Sebaran Kota Domisili</p>
+                    <p class="text-[11px] font-bold text-slate-500 mb-2">Sebaran Kota Domisili <span class="font-normal text-slate-400">(klik kota)</span></p>
                     <div id="dynamicCityBadges" class="flex flex-wrap gap-1.5"></div>
                 </div>
             </div>
@@ -232,7 +236,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="togglePhotoInput()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
                                 <i class="fa-solid fa-camera"></i> Kamera / Galeri
                             </button>
@@ -242,8 +246,7 @@
                             <button type="button" onclick="openEmojiPicker('postInputText', event)" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold transition" title="Pilih Emoji Lengkap ala WA">
                                 <i class="fa-regular fa-face-smile text-sm"></i> Emoji
                             </button>
-                            <button type="button" onclick="insertComposerEmoji('❤️')" class="px-2 py-1 rounded-xl hover:bg-slate-100 text-sm transition">❤️</button>
-                            <button type="button" onclick="insertComposerEmoji('🎉')" class="px-2 py-1 rounded-xl hover:bg-slate-100 text-sm transition">🎉</button>
+                            <div id="composerFrequentEmojis" class="flex items-center gap-0.5 bg-slate-50 border border-slate-200/70 rounded-xl px-1.5 py-0.5" title="Emoji paling sering dipakai"></div>
                         </div>
                         <button type="button" onclick="createNewPost()" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition active:scale-95">
                             Posting <i class="fa-solid fa-paper-plane ml-1"></i>
@@ -300,8 +303,8 @@
         </section>
 
         <!-- Right Sidebar: Direct Message & Grup Khusus Keluarga -->
-        <aside id="chatSidebar" class="hidden xl:flex xl:col-span-3 flex-col h-[calc(100vh-6.5rem)] sticky top-20 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div class="p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-between shrink-0">
+        <aside id="chatSidebar" class="hidden xl:flex xl:col-span-3 flex-col h-[calc(100vh-9.5rem)] sticky top-20 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden overscroll-contain">
+            <div class="p-3 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="relative shrink-0">
                         <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-bold">
@@ -314,9 +317,13 @@
                         <p id="activeChatSubtitle" class="text-[11px] text-white/85 truncate">Obrolan seluruh keluarga</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button onclick="selectChatTarget('group', 'Grup Keluarga Besar', 'group')" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition" title="Kembali ke Grup Keluarga">
-                        <i class="fa-solid fa-users text-xs"></i>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="editActiveGroupBtn" type="button" onclick="openEditGroupModal(activeChatChannel.id)" class="hidden w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition" title="Atur Anggota & Info Grup">
+                        <i class="fa-solid fa-gear text-[11px]"></i>
+                    </button>
+                    <button id="leaveGroupBtn" type="button" onclick="promptLeaveCurrentGroup()" class="hidden px-2 h-7 rounded-full bg-rose-500/90 hover:bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 transition" title="Keluar dari Grup ini">
+                        <i class="fa-solid fa-right-from-bracket text-[10px]"></i>
+                        <span>Leave</span>
                     </button>
                     <button onclick="startVideoCall(document.getElementById('activeChatTitle').innerText)" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition" title="Mulai Video Call">
                         <i class="fa-solid fa-video text-xs"></i>
@@ -327,45 +334,43 @@
                 </div>
             </div>
 
-            <!-- Grup Khusus & Direct Message User Selector Strip -->
-            <div class="px-3.5 py-2 bg-slate-50/90 border-b border-slate-200/80 shrink-0">
-                <div class="flex items-center justify-between mb-1">
-                    <p class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Grup Khusus & Direct Message</p>
-                    <div class="flex items-center gap-2">
-                        <button type="button" onclick="openCreateGroupModal()" class="text-[10px] font-extrabold text-emerald-600 hover:underline flex items-center gap-0.5">
-                            <i class="fa-solid fa-plus text-[9px]"></i> Buat Grup
-                        </button>
-                        <span class="text-slate-300">•</span>
-                        <button type="button" onclick="selectChatTarget('group', 'Grup Keluarga Besar', 'group')" class="text-[10px] font-bold text-indigo-600 hover:underline">Grup Utama</button>
-                    </div>
+            <!-- Selector Grup (Combobox + Quick Tap) & User Online Otomatis -->
+            <div class="px-3 py-2 bg-slate-50/90 border-b border-slate-200/80 shrink-0 space-y-2">
+                <div class="flex items-center gap-1.5">
+                    <select id="groupSelectorCombobox" onchange="handleGroupComboboxChange(this.value)" aria-label="Pilih Grup atau DM" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer truncate"></select>
+                    <button type="button" onclick="openCreateGroupModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-[10px] font-extrabold flex items-center gap-1 shrink-0 whitespace-nowrap transition" title="Buat Grup Baru">
+                        <i class="fa-solid fa-plus text-[9px]"></i> Grup
+                    </button>
                 </div>
-                <div id="customGroupsStrip" class="flex items-center gap-1.5 overflow-x-auto pb-1.5 mb-1 border-b border-slate-200/80 no-scrollbar"></div>
-                <div id="onlineMembersStrip" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+                <div id="customGroupsStrip" class="flex items-center flex-wrap gap-1.5 pb-2 border-b border-slate-200/80"></div>
+                <div class="flex items-center gap-2">
+                    <span id="onlineUsersBadge" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-1 rounded-xl shrink-0 flex items-center gap-1" title="Anggota yang sedang online">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="onlineUsersCount">0</span> Online
+                    </span>
+                    <div id="onlineMembersStrip" class="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar flex-1 min-w-0"></div>
+                </div>
             </div>
 
             <!-- Chat Messages Box -->
-            <div id="chatMessagesBox" class="flex-1 min-h-0 p-3.5 overflow-y-auto space-y-3 bg-white"></div>
+            <div id="chatMessagesBox" class="flex-1 min-h-0 p-3.5 overflow-y-auto overscroll-contain space-y-3 bg-white"></div>
 
             <!-- Kotak Tulis Pesan Direct Message -->
-            <div class="p-3 bg-white border-t border-slate-200/80 shrink-0">
+            <div class="p-2.5 bg-white border-t border-slate-200/80 shrink-0">
                 <div class="flex items-center gap-1.5 mb-2 overflow-x-auto no-scrollbar">
-                    <button type="button" onclick="openEmojiPicker('chatMessageInput', event)" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/70 px-2.5 py-1 rounded-full font-bold flex items-center gap-1 shrink-0 transition" title="Buka Koleksi Emoji Lengkap">
-                        <i class="fa-regular fa-face-smile"></i> Semua Emoji
+                    <button type="button" onclick="openEmojiPicker('chatMessageInput', event)" class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/70 px-2 py-1 rounded-full font-bold flex items-center gap-1 shrink-0 transition" title="Buka Koleksi Emoji Lengkap">
+                        <i class="fa-regular fa-face-smile"></i> Emoji
                     </button>
-                    <button type="button" onclick="sendQuickChatEmoji('👍')" class="text-xs bg-slate-100 hover:bg-indigo-50 px-2.5 py-1 rounded-full transition">👍</button>
-                    <button type="button" onclick="sendQuickChatEmoji('❤️')" class="text-xs bg-slate-100 hover:bg-rose-50 px-2.5 py-1 rounded-full transition">❤️</button>
-                    <button type="button" onclick="sendQuickChatEmoji('😂')" class="text-xs bg-slate-100 hover:bg-amber-50 px-2.5 py-1 rounded-full transition">😂</button>
-                    <button type="button" onclick="sendQuickChatEmoji('🙏')" class="text-xs bg-slate-100 hover:bg-emerald-50 px-2.5 py-1 rounded-full transition">🙏</button>
-                    <button type="button" onclick="sendQuickChatEmoji('🥳')" class="text-xs bg-slate-100 hover:bg-violet-50 px-2.5 py-1 rounded-full transition">🥳</button>
+                    <div id="chatFrequentEmojis" class="flex items-center gap-1 shrink-0"></div>
                 </div>
-                <form onsubmit="handleSendChat(event)" class="flex items-center gap-2 bg-slate-100/90 border border-slate-200 focus-within:border-indigo-500 focus-within:bg-white rounded-full px-2 py-1 transition">
-                    <button type="button" onclick="openEmojiPicker('chatMessageInput', event)" class="w-8 h-8 rounded-full hover:bg-slate-200/70 text-slate-500 hover:text-amber-600 flex items-center justify-center shrink-0 transition" title="Sisipkan Emoji">
-                        <i class="fa-regular fa-face-smile text-base"></i>
+                <form onsubmit="handleSendChat(event)" class="flex items-center gap-1.5 bg-slate-100/90 border border-slate-200 focus-within:border-indigo-500 focus-within:bg-white rounded-full px-1.5 py-1 transition w-full">
+                    <button type="button" onclick="openEmojiPicker('chatMessageInput', event)" class="w-7 h-7 rounded-full hover:bg-slate-200/70 text-slate-500 hover:text-amber-600 flex items-center justify-center shrink-0 transition" title="Sisipkan Emoji">
+                        <i class="fa-regular fa-face-smile text-sm"></i>
                     </button>
-                    <input id="chatMessageInput" type="text" autocomplete="off" placeholder="Tulis pesan..." class="flex-1 bg-transparent px-1.5 py-1.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none">
-                    <button type="submit" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition active:scale-95">
+                    <input id="chatMessageInput" type="text" autocomplete="off" placeholder="Tulis pesan..." class="flex-1 min-w-0 bg-transparent px-1 py-1 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none">
+                    <button type="submit" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 transition active:scale-95">
                         <span>Kirim</span>
-                        <i class="fa-solid fa-paper-plane text-[11px]"></i>
+                        <i class="fa-solid fa-paper-plane text-[10px]"></i>
                     </button>
                 </form>
             </div>
@@ -387,7 +392,7 @@
 
             <button onclick="openUserManagementModal()" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-users-gear text-sm sm:text-base text-violet-600"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Kelola User</span>
+                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">User</span>
             </button>
 
             <button onclick="startVideoCall('Grup Keluarga Besar')" class="flex flex-col items-center justify-center -mt-4">
@@ -405,7 +410,7 @@
 
             <button onclick="openSettingsModal()" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-sliders text-sm sm:text-base text-slate-600"></i>
-                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Setting Isian</span>
+                <span class="text-[10px] font-bold mt-0.5 truncate max-w-full">Setting</span>
             </button>
         </div>
     </nav>
@@ -699,20 +704,49 @@
         </div>
     </div>
 
-    <!-- Modal 6: Pengaturan Menu & Isian -->
+    <!-- Modal 6: Setting Menu & Isian -->
     <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="font-display font-extrabold text-base text-slate-800 flex items-center gap-2">
                     <span class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center"><i class="fa-solid fa-sliders"></i></span>
-                    Pengaturan Menu & Isian
+                    Setting Menu &amp; Tampilan
                 </h3>
                 <button type="button" onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="space-y-4 text-xs">
+                <div class="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/70 space-y-2.5">
+                    <p class="font-extrabold text-indigo-700 text-[11px] uppercase tracking-wider">Teks Header Aplikasi</p>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Judul Header Utama</label>
+                        <input type="text" id="settingHeaderTitle" placeholder="KeluargaKita" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Subjudul Header</label>
+                        <input type="text" id="settingHeaderSubtitle" placeholder="Silsilah & Jejaring Keluarga" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Judul Pohon Silsilah Keluarga</label>
                     <input type="text" id="settingFamilyTitle" class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <p class="font-extrabold text-emerald-700 text-[11px] uppercase tracking-wider">Pengaturan Notifikasi &amp; Suara</p>
+                        <button type="button" onclick="testNotificationSound()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition">
+                            <i class="fa-solid fa-volume-high mr-1"></i>Tes Suara
+                        </button>
+                    </div>
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="font-semibold text-slate-700">Pakai Suara Notifikasi</span>
+                        <input type="checkbox" id="settingSoundNotif" class="w-4 h-4 accent-emerald-600 rounded">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="font-semibold text-slate-700">Mute Semua Notifikasi (Suara &amp; Popup)</span>
+                        <input type="checkbox" id="settingMuteNotif" class="w-4 h-4 accent-rose-600 rounded">
+                    </label>
                 </div>
 
                 <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
@@ -726,15 +760,15 @@
                         <input type="checkbox" id="settingShowStories" class="w-4 h-4 accent-indigo-600 rounded">
                     </label>
                     <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Infografis & Sebaran Kota</span>
+                        <span class="font-semibold text-slate-600">Silsilah Keluarga &amp; Sebaran Kota</span>
                         <input type="checkbox" id="settingShowInfografis" class="w-4 h-4 accent-indigo-600 rounded">
                     </label>
                     <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Menu Agenda & Meeting</span>
+                        <span class="font-semibold text-slate-600">Menu Agenda &amp; Meeting</span>
                         <input type="checkbox" id="settingShowEvents" class="w-4 h-4 accent-indigo-600 rounded">
                     </label>
                     <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Panel Direct Message & Grup</span>
+                        <span class="font-semibold text-slate-600">Panel Direct Message &amp; Grup</span>
                         <input type="checkbox" id="settingShowChat" class="w-4 h-4 accent-indigo-600 rounded">
                     </label>
                 </div>
@@ -758,6 +792,44 @@
             <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeModal('settingsModal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Batal</button>
                 <button type="button" onclick="saveAppSettings()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-xs">Simpan Pengaturan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6B: Detail Anggota per Generasi / Domisili -->
+    <div id="memberBreakdownModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl border border-slate-200 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h3 id="memberBreakdownTitle" class="font-display font-extrabold text-base text-slate-800 flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-users"></i></span>
+                    Daftar Anggota
+                </h3>
+                <button type="button" onclick="closeModal('memberBreakdownModal')" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p id="memberBreakdownSubtitle" class="text-xs text-slate-500 mb-3 shrink-0"></p>
+            <div id="memberBreakdownList" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
+            <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-100 shrink-0">
+                <button type="button" onclick="closeModal('memberBreakdownModal')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6C: Konfirmasi Leave Group -->
+    <div id="leaveGroupConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </div>
+                <div>
+                    <h3 class="font-display font-extrabold text-sm text-slate-800">Keluar dari Grup?</h3>
+                    <p id="leaveGroupConfirmName" class="text-xs text-slate-500"></p>
+                </div>
+            </div>
+            <p class="text-xs text-slate-600 mb-4">Anda tidak akan melihat obrolan grup ini lagi sampai ditambahkan kembali oleh anggota grup.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('leaveGroupConfirmModal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+                <button type="button" onclick="confirmLeaveCustomGroup()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition">Ya, Leave Group</button>
             </div>
         </div>
     </div>
@@ -950,9 +1022,14 @@
                 </div>
             </div>
             <div class="flex items-center justify-between gap-2 mt-5 pt-3 border-t border-slate-100 shrink-0">
-                <button type="button" id="deleteCustomGroupBtn" onclick="deleteCurrentCustomGroup()" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 transition">
-                    <i class="fa-solid fa-trash mr-1"></i> Hapus Grup
-                </button>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="leaveModalGroupBtn" onclick="promptLeaveCurrentGroup(document.getElementById('editGroupId').value)" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-700 transition">
+                        <i class="fa-solid fa-right-from-bracket mr-1"></i> Leave
+                    </button>
+                    <button type="button" id="deleteCustomGroupBtn" onclick="deleteCurrentCustomGroup()" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 transition">
+                        <i class="fa-solid fa-trash mr-1"></i> Hapus
+                    </button>
+                </div>
                 <div class="flex items-center gap-2 ml-auto">
                     <button type="button" onclick="closeModal('createGroupModal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Batal</button>
                     <button type="button" onclick="saveCustomGroup()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-xs">Simpan Grup</button>
@@ -1157,7 +1234,11 @@
         ];
 
         const defaultAppSettings = {
+            headerTitle: 'KeluargaKita',
+            headerSubtitle: 'Silsilah & Jejaring Keluarga',
             familyTitle: 'Pohon Silsilah Keluarga Besar Wijaya',
+            soundNotifEnabled: true,
+            notifMuted: false,
             showBlast: true,
             showStories: true,
             showInfografis: true,
@@ -1168,18 +1249,27 @@
             showParent: true
         };
 
+        function loadLocalSettings() {
+            try {
+                const raw = localStorage.getItem('keluargakita_app_settings');
+                if (raw) return { ...defaultAppSettings, ...JSON.parse(raw) };
+            } catch (e) {}
+            return { ...defaultAppSettings };
+        }
+
         let familyMembers = [...defaultMembers];
         let posts = [...defaultPosts];
         let chatHistory = [...defaultChats];
         let customGroups = [...defaultCustomGroups];
         let familyEvents = [...defaultEvents];
         let familyStatuses = [...defaultStatuses];
-        let appSettings = { ...defaultAppSettings };
+        let appSettings = loadLocalSettings();
 
         let currentUser = familyMembers[2];
         let currentTreeFilter = 'all';
         let currentBranchFilter = 'all';
         let activeChatChannel = { type: 'group', id: 'group', name: 'Grup Keluarga Besar' };
+        let pendingLeaveGroupId = null;
         let selectedGroupStyle = { color: 'emerald', icon: 'fa-people-group' };
         let selectedFeedDate = getTodayStr();
         let expandedDateKeys = {};
@@ -1482,6 +1572,7 @@
             renderStories();
             renderBirthdayNotifications();
             renderInfografisSidebar();
+            renderFrequentEmojiBars();
             renderPostsFeed();
             renderAutoFilterControls();
             renderFamilyTree(currentTreeFilter, currentBranchFilter);
@@ -1580,9 +1671,61 @@
             showToast(`Ucapan ulang tahun untuk ${targetName} diposting!`);
         };
 
-        // --- 5. PENGATURAN MENU & ISIAN ---
+        // --- 5. PENGATURAN MENU, HEADER, NOTIFIKASI SUARA & MUTE ---
+        let notifAudioCtx = null;
+
+        function playNotificationChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!notifAudioCtx) notifAudioCtx = new AudioCtx();
+                if (notifAudioCtx.state === 'suspended') {
+                    notifAudioCtx.resume();
+                }
+                const now = notifAudioCtx.currentTime;
+                const notes = [659.25, 880]; // E5 -> A5 chime
+                notes.forEach((freq, idx) => {
+                    const osc = notifAudioCtx.createOscillator();
+                    const gain = notifAudioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.09 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.18);
+                    osc.connect(gain);
+                    gain.connect(notifAudioCtx.destination);
+                    osc.start(now + idx * 0.09);
+                    osc.stop(now + idx * 0.09 + 0.2);
+                });
+            } catch (err) {}
+        }
+
+        window.testNotificationSound = function() {
+            playNotificationChime();
+            showToast('Tes suara notifikasi berbunyi 🔔', { force: true, silent: true });
+        };
+
+        window.toggleHeaderMuteNotif = async function() {
+            appSettings.notifMuted = !appSettings.notifMuted;
+            try {
+                localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
+            } catch (e) {}
+            applyAppSettingsToUI();
+            if (!appSettings.notifMuted && appSettings.soundNotifEnabled) {
+                playNotificationChime();
+            }
+            if (isCloudReady && authUser) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_meta', 'settings'), appSettings);
+            }
+            showToast(appSettings.notifMuted ? 'Notifikasi di-mute (senyap)' : 'Notifikasi suara diaktifkan', { force: true, silent: true });
+        };
+
         window.openSettingsModal = function() {
+            document.getElementById('settingHeaderTitle').value = appSettings.headerTitle || 'KeluargaKita';
+            document.getElementById('settingHeaderSubtitle').value = appSettings.headerSubtitle || 'Silsilah & Jejaring Keluarga';
             document.getElementById('settingFamilyTitle').value = appSettings.familyTitle;
+            document.getElementById('settingSoundNotif').checked = appSettings.soundNotifEnabled !== false;
+            document.getElementById('settingMuteNotif').checked = !!appSettings.notifMuted;
             document.getElementById('settingShowBlast').checked = appSettings.showBlast;
             document.getElementById('settingShowStories').checked = appSettings.showStories;
             document.getElementById('settingShowInfografis').checked = appSettings.showInfografis;
@@ -1596,7 +1739,11 @@
 
         window.saveAppSettings = async function() {
             appSettings = {
+                headerTitle: document.getElementById('settingHeaderTitle').value.trim() || 'KeluargaKita',
+                headerSubtitle: document.getElementById('settingHeaderSubtitle').value.trim() || 'Silsilah & Jejaring Keluarga',
                 familyTitle: document.getElementById('settingFamilyTitle').value.trim() || 'Pohon Silsilah Keluarga Besar',
+                soundNotifEnabled: document.getElementById('settingSoundNotif').checked,
+                notifMuted: document.getElementById('settingMuteNotif').checked,
                 showBlast: document.getElementById('settingShowBlast').checked,
                 showStories: document.getElementById('settingShowStories').checked,
                 showInfografis: document.getElementById('settingShowInfografis').checked,
@@ -1607,6 +1754,10 @@
                 showParent: document.getElementById('settingShowParent').checked
             };
 
+            try {
+                localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
+            } catch (e) {}
+
             applyAppSettingsToUI();
             renderAllUI();
             closeModal('settingsModal');
@@ -1614,10 +1765,38 @@
             if (isCloudReady && authUser) {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_meta', 'settings'), appSettings);
             }
-            showToast('Pengaturan menu & isian disimpan!');
+            showToast('Setting menu & tampilan disimpan!', { force: true });
         };
 
         function applyAppSettingsToUI() {
+            const hTitle = appSettings.headerTitle || 'KeluargaKita';
+            const hSubtitle = appSettings.headerSubtitle || 'Silsilah & Jejaring Keluarga';
+            const headerTitleEl = document.getElementById('headerBrandTitle');
+            const headerSubtitleEl = document.getElementById('headerBrandSubtitle');
+            if (headerTitleEl) headerTitleEl.innerText = hTitle;
+            if (headerSubtitleEl) headerSubtitleEl.innerText = hSubtitle;
+            document.title = `${hTitle} - ${hSubtitle}`;
+
+            const muteBtn = document.getElementById('notifMuteToggleBtn');
+            const muteIcon = document.getElementById('notifMuteToggleIcon');
+            if (muteBtn && muteIcon) {
+                const isMuted = !!appSettings.notifMuted;
+                const isSoundOn = appSettings.soundNotifEnabled !== false;
+                if (isMuted) {
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 flex items-center justify-center transition';
+                    muteIcon.className = 'fa-solid fa-bell-slash text-xs';
+                    muteBtn.title = 'Notifikasi Di-Mute (Klik untuk Aktifkan)';
+                } else if (!isSoundOn) {
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 hover:bg-slate-200 flex items-center justify-center transition';
+                    muteIcon.className = 'fa-regular fa-bell text-xs';
+                    muteBtn.title = 'Notifikasi Aktif Tanpa Suara (Klik untuk Mute)';
+                } else {
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center transition';
+                    muteIcon.className = 'fa-solid fa-bell text-xs';
+                    muteBtn.title = 'Suara Notifikasi Aktif (Klik untuk Mute)';
+                }
+            }
+
             const treeHeading = document.getElementById('familyTreeHeading');
             if (treeHeading) {
                 treeHeading.innerHTML = `<span class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center text-sm shadow-2xs"><i class="fa-solid fa-sitemap"></i></span> ${appSettings.familyTitle}`;
@@ -1636,8 +1815,9 @@
             if (bottomTabEvents) bottomTabEvents.classList.toggle('hidden', !appSettings.showEvents);
 
             const chatSide = document.getElementById('chatSidebar');
-            if (chatSide && !appSettings.showChat) {
-                chatSide.classList.add('hidden');
+            if (chatSide) {
+                chatSide.classList.toggle('xl:hidden', !appSettings.showChat);
+                if (!appSettings.showChat) chatSide.classList.add('hidden');
             }
         }
 
@@ -2109,7 +2289,7 @@
             showToast('Profil Anda berhasil diperbarui!');
         };
 
-        // --- 8. INFOGRAFIS & FILTER SILSILAH OTOMATIS ---
+        // --- 8. SILSILAH KELUARGA (KLIK DETAIL GENERASI & DOMISILI) + FILTER OTOMATIS ---
         function renderInfografisSidebar() {
             const totalEl = document.getElementById('statTotalMembers');
             const gensEl = document.getElementById('statTotalGens');
@@ -2137,15 +2317,15 @@
                     const pct = familyMembers.length ? Math.round((count / familyMembers.length) * 100) : 0;
                     const label = g === 1 ? 'Gen 1 (Sesepuh)' : g === 2 ? 'Gen 2 (Anak)' : g === 3 ? 'Gen 3 (Cucu)' : g === 4 ? 'Gen 4 (Cicit)' : `Generasi ${g}`;
                     barsHtml += `
-                        <div>
-                            <div class="flex justify-between font-semibold mb-1">
-                                <span class="text-slate-600">${label}</span>
-                                <span class="text-indigo-700 font-bold">${count} Orang</span>
+                        <button type="button" onclick="openMemberBreakdownModal('gen', ${g})" class="w-full text-left p-2 -mx-2 rounded-xl hover:bg-indigo-50/80 transition group cursor-pointer" title="Klik untuk melihat anggota ${label}">
+                            <div class="flex justify-between items-center font-semibold mb-1">
+                                <span class="text-slate-700 group-hover:text-indigo-700 transition">${label}</span>
+                                <span class="text-indigo-700 font-bold bg-indigo-50 group-hover:bg-white px-2 py-0.5 rounded-full text-[11px] border border-indigo-200/60 transition">${count} Orang <i class="fa-solid fa-chevron-right text-[9px] ml-0.5 opacity-70"></i></span>
                             </div>
                             <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                                 <div class="h-full ${paletteShades[(g - 1) % paletteShades.length]} rounded-full transition-all" style="width: ${pct}%"></div>
                             </div>
-                        </div>
+                        </button>
                     `;
                 }
                 genListEl.innerHTML = barsHtml;
@@ -2154,17 +2334,68 @@
             const cityBadgesEl = document.getElementById('dynamicCityBadges');
             if (cityBadgesEl) {
                 const badgeStyles = [
-                    'bg-indigo-50 text-indigo-700 border-indigo-200/70',
-                    'bg-emerald-50 text-emerald-700 border-emerald-200/70',
-                    'bg-amber-50 text-amber-700 border-amber-200/70',
-                    'bg-rose-50 text-rose-700 border-rose-200/70'
+                    'bg-indigo-50 text-indigo-700 border-indigo-200/70 hover:bg-indigo-100',
+                    'bg-emerald-50 text-emerald-700 border-emerald-200/70 hover:bg-emerald-100',
+                    'bg-amber-50 text-amber-700 border-amber-200/70 hover:bg-amber-100',
+                    'bg-rose-50 text-rose-700 border-rose-200/70 hover:bg-rose-100'
                 ];
                 cityBadgesEl.innerHTML = uniqueCities.map((c, idx) => {
                     const cnt = familyMembers.filter(m => m.city === c).length;
-                    return `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full border ${badgeStyles[idx % badgeStyles.length]}">${c} (${cnt})</span>`;
+                    const escaped = c.replace(/'/g, "\\'");
+                    return `<button type="button" onclick="openMemberBreakdownModal('city', '${escaped}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition active:scale-95 ${badgeStyles[idx % badgeStyles.length]}" title="Klik untuk melihat anggota di ${c}">${c} (${cnt})</button>`;
                 }).join('');
             }
         }
+
+        window.openMemberBreakdownModal = function(mode, value) {
+            const titleEl = document.getElementById('memberBreakdownTitle');
+            const subEl = document.getElementById('memberBreakdownSubtitle');
+            const listEl = document.getElementById('memberBreakdownList');
+            if (!listEl) return;
+
+            let matches = [];
+            if (mode === 'gen') {
+                const genNum = Number(value);
+                matches = familyMembers.filter(m => m.gen === genNum);
+                const label = genNum === 1 ? 'Gen 1 (Sesepuh)' : genNum === 2 ? 'Gen 2 (Anak)' : genNum === 3 ? 'Gen 3 (Cucu)' : genNum === 4 ? 'Gen 4 (Cicit)' : `Generasi ${genNum}`;
+                titleEl.innerHTML = `<span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-sitemap"></i></span> Anggota ${label}`;
+                subEl.innerText = `Terdapat ${matches.length} anggota keluarga pada ${label}.`;
+            } else if (mode === 'city') {
+                matches = familyMembers.filter(m => m.city === value);
+                titleEl.innerHTML = `<span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></span> Domisili ${value}`;
+                subEl.innerText = `Terdapat ${matches.length} anggota keluarga yang berdomisili di ${value}.`;
+            } else {
+                matches = [...familyMembers];
+                titleEl.innerHTML = `<span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-users"></i></span> Seluruh Anggota Keluarga`;
+                subEl.innerText = `Total ${matches.length} anggota terdaftar dari ${[...new Set(familyMembers.map(m => m.city).filter(Boolean))].length} kota.`;
+            }
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Tidak ada anggota keluarga yang cocok.</p>`;
+            } else {
+                listEl.innerHTML = matches.map(m => `
+                    <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img src="${m.avatar}" alt="${m.name}" class="w-10 h-10 rounded-full bg-white border border-slate-200 object-cover shrink-0">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${m.name}</p>
+                                <p class="text-[11px] text-slate-500 truncate">Gen ${m.gen} • ${m.role} • <strong class="text-slate-700">${m.city}</strong></p>
+                                <p class="text-[10px] text-violet-700 font-semibold truncate">${getRelationTagLabel(m)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="closeModal('memberBreakdownModal'); selectChatTarget('dm', '${m.name.replace(/'/g, "\\'")}', '${m.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition" title="Kirim DM ke ${m.name}">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                            <button type="button" onclick="closeModal('memberBreakdownModal'); switchMainTab('tree'); filterTreeByGen('${m.gen}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold transition" title="Lihat di Pohon Silsilah">
+                                <i class="fa-solid fa-sitemap"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            openModal('memberBreakdownModal');
+        };
 
         function renderAutoFilterControls() {
             const catBar = document.getElementById('autoCategoryFilterBar');
@@ -2233,18 +2464,23 @@
             `).join('');
         }
 
-        window.switchCurrentUser = function(memberId) {
+        window.switchCurrentUser = async function(memberId) {
             const found = familyMembers.find(m => m.id === memberId);
             if (found) {
+                found.online = true;
                 currentUser = found;
                 if (authUser) {
                     sessionStorage.setItem(`keluargakita_user_${authUser.uid}`, found.id);
+                    if (isCloudReady) {
+                        updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_members', found.id), { online: true }).catch(() => {});
+                    }
                 }
                 updateCurrentUserUI();
                 renderUserSwitcher();
                 renderStories();
                 renderCustomGroupsStrip();
                 renderOnlineMembers();
+                renderFamilyTree(currentTreeFilter, currentBranchFilter);
                 renderChatMessages();
                 document.getElementById('profileDropdownMenu').classList.add('hidden');
                 showToast(`Masuk sebagai ${currentUser.name} (${getInitials(currentUser.name)})`);
@@ -2667,6 +2903,7 @@
             const textarea = document.getElementById('postInputText');
             textarea.value += emoji;
             textarea.focus();
+            trackEmojiUsage(emoji);
         };
 
         window.triggerMentionPicker = function() {
@@ -2945,6 +3182,7 @@
             }
             post.reactions = updatedReactions;
             post.userReacted = updatedUserReacted;
+            if (updatedUserReacted) trackEmojiUsage(updatedUserReacted);
             renderPostsFeed();
 
             if (isCloudReady && authUser) {
@@ -3072,49 +3310,94 @@
         // --- 14. GRUP KHUSUS (ALA WA), DIRECT MESSAGE ANTAR USER & GRUP KELUARGA ---
         function renderCustomGroupsStrip() {
             const strip = document.getElementById('customGroupsStrip');
-            if (!strip) return;
+            const combobox = document.getElementById('groupSelectorCombobox');
+            const leaveBtn = document.getElementById('leaveGroupBtn');
+            const editGrpBtn = document.getElementById('editActiveGroupBtn');
 
             const myGroups = customGroups.filter(g => !g.memberIds || g.memberIds.includes(currentUser.id));
+            const isCustomGrp = activeChatChannel.type === 'custom_group';
+
+            if (leaveBtn) leaveBtn.classList.toggle('hidden', !isCustomGrp);
+            if (editGrpBtn) editGrpBtn.classList.toggle('hidden', !isCustomGrp);
+
+            if (combobox) {
+                const currentComboVal = activeChatChannel.type === 'custom_group'
+                    ? `custom_group:${activeChatChannel.id}`
+                    : activeChatChannel.type === 'dm'
+                        ? `dm:${activeChatChannel.id}`
+                        : 'group';
+                const otherMembers = familyMembers.filter(m => m.id !== currentUser.id);
+                const groupOpts = [
+                    `<option value="group" ${currentComboVal === 'group' ? 'selected' : ''}>🏠 Keluarga Besar (${familyMembers.length})</option>`,
+                    ...myGroups.map(g => {
+                        const cnt = g.memberIds?.length || 1;
+                        return `<option value="custom_group:${g.id}" ${currentComboVal === `custom_group:${g.id}` ? 'selected' : ''}>👥 ${g.name} (${cnt})</option>`;
+                    })
+                ].join('');
+                const dmOpts = otherMembers.map(m => {
+                    const statusDot = m.online ? '🟢' : '⚪';
+                    return `<option value="dm:${m.id}" ${currentComboVal === `dm:${m.id}` ? 'selected' : ''}>${statusDot} ${m.name}</option>`;
+                }).join('');
+
+                combobox.innerHTML = `
+                    <optgroup label="Grup Obrolan">${groupOpts}</optgroup>
+                    <optgroup label="Direct Message">${dmOpts}</optgroup>
+                `;
+            }
+
+            if (!strip) return;
 
             const mainGroupActive = activeChatChannel.type === 'group';
             const mainGroupPill = `
-                <button type="button" onclick="selectChatTarget('group', 'Grup Keluarga Besar', 'group')" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition ${mainGroupActive ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-2xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50'}">
+                <button type="button" onclick="selectChatTarget('group', 'Grup Keluarga Besar', 'group')" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${mainGroupActive ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-2xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50'}">
                     <i class="fa-solid fa-people-roof text-[10px]"></i>
                     <span>Keluarga Besar</span>
                 </button>
             `;
 
             const colorToneMap = {
-                emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                amber: 'bg-amber-50 text-amber-700 border-amber-200',
-                rose: 'bg-rose-50 text-rose-700 border-rose-200'
+                emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
+                indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
+                amber: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100',
+                rose: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
             };
 
             const customPills = myGroups.map(g => {
                 const isAct = activeChatChannel.type === 'custom_group' && activeChatChannel.id === g.id;
-                const inactiveClass = colorToneMap[g.color] || 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                const inactiveClass = colorToneMap[g.color] || 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
                 return `
-                    <div class="flex items-center shrink-0 rounded-full border transition ${isAct ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-transparent shadow-2xs' : inactiveClass}">
-                        <button type="button" onclick="selectChatTarget('custom_group', '${g.name.replace(/'/g, "\\'")}', '${g.id}')" class="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-[11px] font-bold">
-                            <i class="fa-solid ${g.icon || 'fa-people-group'} text-[10px]"></i>
-                            <span class="max-w-[110px] truncate">${g.name}</span>
-                        </button>
-                        <button type="button" onclick="openEditGroupModal('${g.id}')" class="pr-2 pl-0.5 py-1 text-[10px] opacity-75 hover:opacity-100" title="Info & Anggota Grup">
-                            <i class="fa-solid fa-gear"></i>
-                        </button>
-                    </div>
+                    <button type="button" onclick="selectChatTarget('custom_group', '${g.name.replace(/'/g, "\\'")}', '${g.id}')" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${isAct ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-transparent shadow-2xs' : inactiveClass}">
+                        <i class="fa-solid ${g.icon || 'fa-people-group'} text-[10px]"></i>
+                        <span class="truncate max-w-[150px]">${g.name}</span>
+                    </button>
                 `;
             }).join('');
 
             strip.innerHTML = mainGroupPill + customPills;
         }
 
+        window.handleGroupComboboxChange = function(val) {
+            if (!val) return;
+            if (val === 'group') {
+                selectChatTarget('group', 'Grup Keluarga Besar', 'group');
+            } else if (val.startsWith('custom_group:')) {
+                const gId = val.slice('custom_group:'.length);
+                const grp = customGroups.find(g => g.id === gId);
+                if (grp) selectChatTarget('custom_group', grp.name, grp.id);
+            } else if (val.startsWith('dm:')) {
+                const mId = val.slice('dm:'.length);
+                const member = familyMembers.find(m => m.id === mId);
+                if (member) selectChatTarget('dm', member.name, member.id);
+            }
+        };
+
         window.openCreateGroupModal = function() {
             document.getElementById('editGroupId').value = '';
             document.getElementById('groupModalTitle').innerHTML = `<span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-people-group"></i></span> Buat Grup Khusus Baru`;
             document.getElementById('customGroupNameInput').value = '';
             document.getElementById('deleteCustomGroupBtn').classList.add('hidden');
+            const leaveModalBtn = document.getElementById('leaveModalGroupBtn');
+            if (leaveModalBtn) leaveModalBtn.classList.add('hidden');
             selectGroupBadgeStyle('emerald', 'fa-people-group');
             renderGroupMembersChecklist([currentUser.id]);
             openModal('createGroupModal');
@@ -3127,9 +3410,62 @@
             document.getElementById('groupModalTitle').innerHTML = `<span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-people-group"></i></span> Atur Anggota & Grup`;
             document.getElementById('customGroupNameInput').value = grp.name;
             document.getElementById('deleteCustomGroupBtn').classList.remove('hidden');
+            const leaveModalBtn = document.getElementById('leaveModalGroupBtn');
+            if (leaveModalBtn) leaveModalBtn.classList.remove('hidden');
             selectGroupBadgeStyle(grp.color || 'emerald', grp.icon || 'fa-people-group');
             renderGroupMembersChecklist(grp.memberIds || [currentUser.id]);
             openModal('createGroupModal');
+        };
+
+        window.promptLeaveCurrentGroup = function(groupId = null) {
+            const targetId = groupId || (activeChatChannel.type === 'custom_group' ? activeChatChannel.id : null);
+            if (!targetId) return;
+            const grp = customGroups.find(g => g.id === targetId);
+            if (!grp) return;
+            pendingLeaveGroupId = grp.id;
+            const nameEl = document.getElementById('leaveGroupConfirmName');
+            if (nameEl) nameEl.innerText = `Grup: "${grp.name}"`;
+            openModal('leaveGroupConfirmModal');
+        };
+
+        window.confirmLeaveCustomGroup = async function() {
+            const targetId = pendingLeaveGroupId;
+            if (!targetId) {
+                closeModal('leaveGroupConfirmModal');
+                return;
+            }
+            const idx = customGroups.findIndex(g => g.id === targetId);
+            if (idx === -1) {
+                closeModal('leaveGroupConfirmModal');
+                return;
+            }
+            const grp = customGroups[idx];
+            const remainingIds = (grp.memberIds || []).filter(id => id !== currentUser.id);
+            const grpName = grp.name;
+
+            if (remainingIds.length === 0) {
+                customGroups = customGroups.filter(g => g.id !== targetId);
+                if (isCloudReady && authUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_custom_groups', targetId));
+                }
+            } else {
+                const updatedGrp = { ...grp, memberIds: remainingIds };
+                customGroups[idx] = updatedGrp;
+                if (isCloudReady && authUser) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_custom_groups', targetId), updatedGrp);
+                }
+            }
+
+            pendingLeaveGroupId = null;
+            closeModal('leaveGroupConfirmModal');
+            closeModal('createGroupModal');
+
+            if (activeChatChannel.type === 'custom_group' && activeChatChannel.id === targetId) {
+                selectChatTarget('group', 'Grup Keluarga Besar', 'group');
+            } else {
+                renderCustomGroupsStrip();
+            }
+            showToast(`Anda telah keluar dari grup "${grpName}"`);
         };
 
         window.selectGroupBadgeStyle = function(color, icon) {
@@ -3266,26 +3602,36 @@
 
         function renderOnlineMembers() {
             const strip = document.getElementById('onlineMembersStrip');
+            const countEl = document.getElementById('onlineUsersCount');
             if (!strip) return;
-            const otherMembers = familyMembers.filter(m => m.id !== currentUser.id);
-            strip.innerHTML = otherMembers.map(m => {
+            const onlineMembers = familyMembers.filter(m => m.id !== currentUser.id && m.online === true);
+            if (countEl) countEl.innerText = onlineMembers.length;
+
+            if (onlineMembers.length === 0) {
+                strip.innerHTML = `<span class="text-[11px] text-slate-400 italic px-1">Belum ada anggota lain yang online</span>`;
+                return;
+            }
+
+            strip.innerHTML = onlineMembers.map(m => {
                 const isSelected = activeChatChannel.type === 'dm' && activeChatChannel.id === m.id;
                 return `
-                    <button type="button" onclick="selectChatTarget('dm', '${m.name.replace(/'/g, "\\'")}', '${m.id}')" class="flex flex-col items-center gap-0.5 shrink-0 p-1 rounded-xl transition ${isSelected ? 'bg-indigo-50 ring-1 ring-indigo-500' : 'hover:bg-white'}" title="Direct Message dengan ${m.name}">
-                        <div class="relative">
-                            <img src="${m.avatar}" class="w-8 h-8 rounded-full bg-white border border-slate-200 object-cover">
-                            <span class="w-2.5 h-2.5 rounded-full border-2 border-white ${m.online ? 'bg-emerald-500' : 'bg-slate-300'} absolute bottom-0 right-0"></span>
+                    <button type="button" onclick="selectChatTarget('dm', '${m.name.replace(/'/g, "\\'")}', '${m.id}')" class="flex items-center gap-1.5 shrink-0 pl-1 pr-2 py-1 rounded-full border transition ${isSelected ? 'bg-indigo-50 border-indigo-400 text-indigo-700 shadow-2xs' : 'bg-white border-slate-200/80 hover:border-indigo-300 text-slate-700'}" title="Direct Message dengan ${m.name} (Online)">
+                        <div class="relative shrink-0">
+                            <img src="${m.avatar}" class="w-6 h-6 rounded-full bg-white object-cover">
+                            <span class="w-2 h-2 rounded-full border border-white bg-emerald-500 absolute -bottom-0.5 -right-0.5"></span>
                         </div>
-                        <span class="text-[10px] font-bold text-slate-700 max-w-[52px] truncate">${m.name.split(' ')[0]}</span>
+                        <span class="text-[11px] font-bold max-w-[60px] truncate">${m.name.split(' ')[0]}</span>
                     </button>
                 `;
             }).join('');
         }
 
         window.openDirectMessageDrawer = function() {
-            const otherMembers = familyMembers.filter(m => m.id !== currentUser.id);
-            if (activeChatChannel.type === 'group' && otherMembers.length > 0) {
-                selectChatTarget('dm', otherMembers[0].name, otherMembers[0].id);
+            const onlineMembers = familyMembers.filter(m => m.id !== currentUser.id && m.online === true);
+            const fallbackMembers = familyMembers.filter(m => m.id !== currentUser.id);
+            const target = onlineMembers[0] || fallbackMembers[0];
+            if (activeChatChannel.type === 'group' && target) {
+                selectChatTarget('dm', target.name, target.id);
             } else {
                 const chatSide = document.getElementById('chatSidebar');
                 if (window.innerWidth < 1280 && chatSide.classList.contains('hidden')) {
@@ -3407,6 +3753,9 @@
             inp.value = '';
             chatHistory.push(newMsg);
             renderChatMessages();
+            if (appSettings.soundNotifEnabled !== false && !appSettings.notifMuted) {
+                playNotificationChime();
+            }
 
             if (isCloudReady && authUser) {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_chats', newId), newMsg);
@@ -3414,6 +3763,7 @@
         };
 
         window.sendQuickChatEmoji = async function(emoji) {
+            trackEmojiUsage(emoji);
             const newId = 'c' + Date.now();
             const now = new Date();
             const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -3431,6 +3781,9 @@
 
             chatHistory.push(newMsg);
             renderChatMessages();
+            if (appSettings.soundNotifEnabled !== false && !appSettings.notifMuted) {
+                playNotificationChime();
+            }
 
             if (isCloudReady && authUser) {
                 await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'family_chats', newId), newMsg);
@@ -3924,6 +4277,58 @@
             `).join('');
         }
 
+        const defaultFrequentEmojiCounts = { '❤️': 12, '🎉': 10, '👍': 9, '🙏': 8, '😂': 6, '🥳': 5 };
+
+        function loadFrequentEmojiCounts() {
+            try {
+                const raw = localStorage.getItem('keluargakita_frequent_emojis');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') return parsed;
+                }
+            } catch (e) {}
+            return { ...defaultFrequentEmojiCounts };
+        }
+
+        let frequentEmojiCounts = loadFrequentEmojiCounts();
+
+        function getTopFrequentEmojis(limit = 6) {
+            return Object.entries(frequentEmojiCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, limit)
+                .map(([e]) => e);
+        }
+
+        function trackEmojiUsage(emoji) {
+            if (!emoji) return;
+            frequentEmojiCounts[emoji] = (frequentEmojiCounts[emoji] || 0) + 1;
+            try {
+                localStorage.setItem('keluargakita_frequent_emojis', JSON.stringify(frequentEmojiCounts));
+            } catch (e) {}
+
+            const recentCat = waEmojiCatalog.find(c => c.id === 'recent');
+            if (recentCat) {
+                recentCat.items = [{ e: emoji, k: 'sering dipakai' }, ...recentCat.items.filter(x => x.e !== emoji)].slice(0, 24);
+            }
+            renderFrequentEmojiBars();
+        }
+
+        function renderFrequentEmojiBars() {
+            const topEmojis = getTopFrequentEmojis(6);
+            const composerBar = document.getElementById('composerFrequentEmojis');
+            if (composerBar) {
+                composerBar.innerHTML = topEmojis.map(em => `
+                    <button type="button" onclick="insertComposerEmoji('${em}')" class="w-7 h-7 rounded-lg hover:bg-white hover:shadow-2xs text-sm flex items-center justify-center transition active:scale-90" title="Sering dipakai: ${em}">${em}</button>
+                `).join('');
+            }
+            const chatBar = document.getElementById('chatFrequentEmojis');
+            if (chatBar) {
+                chatBar.innerHTML = topEmojis.slice(0, 5).map(em => `
+                    <button type="button" onclick="sendQuickChatEmoji('${em}')" class="text-xs bg-slate-100 hover:bg-indigo-50 px-2 py-1 rounded-full transition active:scale-90" title="Sering dipakai: ${em}">${em}</button>
+                `).join('');
+            }
+        }
+
         window.pickWaEmoji = function(emoji) {
             const targetEl = document.getElementById(activeEmojiTargetInputId);
             if (targetEl) {
@@ -3937,11 +4342,7 @@
                 }
             }
 
-            // Simpan ke daftar Sering Dipakai (recent)
-            const recentCat = waEmojiCatalog.find(c => c.id === 'recent');
-            if (recentCat) {
-                recentCat.items = [{ e: emoji, k: 'sering dipakai' }, ...recentCat.items.filter(x => x.e !== emoji)].slice(0, 24);
-            }
+            trackEmojiUsage(emoji);
         };
 
         document.addEventListener('click', (e) => {
@@ -3967,7 +4368,13 @@
         };
 
         let toastTimeout = null;
-        window.showToast = function(msg) {
+        window.showToast = function(msg, options = {}) {
+            if (appSettings.notifMuted && !options.force) {
+                return;
+            }
+            if (appSettings.soundNotifEnabled !== false && !appSettings.notifMuted && !options.silent) {
+                playNotificationChime();
+            }
             const toast = document.getElementById('toastNotification');
             document.getElementById('toastMessage').innerText = msg;
             toast.classList.remove('opacity-0');
