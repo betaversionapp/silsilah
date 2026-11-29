@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "TestConnection": {
+      "title": "TestConnection",
+      "description": "Connectivity check document.",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      }
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account metadata and PII (email, phone) isolated per Firebase UID.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "linkedMemberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "provider": { "type": "string", "enum": ["google", "phone", "password"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "linkedMemberId", "provider", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Public family tree member profile without private PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "gender": { "type": "string", "enum": ["", "Laki-laki", "Perempuan"], "maxLength": 20 },
+        "gen": { "type": "integer" },
+        "role": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "isDeceased": { "type": "boolean" },
+        "deceasedTitle": { "type": "string", "enum": ["", "Almarhum", "Almarhumah"], "maxLength": 20 },
+        "deathDate": { "type": "string", "maxLength": 20 },
+        "relationType": { "type": "string", "enum": ["root", "spouse", "child", "older_sibling", "younger_sibling", "parent"] },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "avatar": { "type": "string", "maxLength": 500000 },
+        "online": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "name", "gen", "role", "city", "relationType", "avatar", "online", "createdAt", "updatedAt"]
+    },
+    "FamilyPost": {
+      "title": "FamilyPost",
+      "description": "Social feed post shared with the family.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorRole": { "type": "string", "maxLength": 120 },
+        "authorAvatar": { "type": "string", "maxLength": 500000 },
+        "time": { "type": "string", "maxLength": 50 },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "image": { "type": "string", "maxLength": 500000 },
+        "reactions": { "type": "object" },
+        "userReacted": { "type": "string", "maxLength": 16 },
+        "shares": { "type": "integer" },
+        "comments": { "type": "array" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "authorId", "authorName", "dateKey", "content", "reactions", "shares", "comments", "createdAt", "updatedAt"]
+    },
+    "FamilyChat": {
+      "title": "FamilyChat",
+      "description": "Chat message in main group, custom group, or DM.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "channelType": { "type": "string", "enum": ["group", "custom_group", "dm"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sender": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "avatar": { "type": "string", "maxLength": 500000 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "time": { "type": "string", "maxLength": 20 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "channelType", "targetId", "senderId", "sender", "text", "time", "createdAt"]
+    },
+    "FamilyEvent": {
+      "title": "FamilyEvent",
+      "description": "Family meeting and event invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 200 },
+        "host": { "type": "string", "maxLength": 100 },
+        "attendees": { "type": "array" },
+        "rsvp": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "title", "date", "time", "location", "host", "attendees", "rsvp", "createdAt", "updatedAt"]
+    },
+    "FamilyStatus": {
+      "title": "FamilyStatus",
+      "description": "WhatsApp-style ephemeral family status story.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userAvatar": { "type": "string", "maxLength": 500000 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 500000 },
+        "bgGradient": { "type": "string", "maxLength": 120 },
+        "timeLabel": { "type": "string", "maxLength": 50 },
+        "views": { "type": "array" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "userId", "userName", "text", "views", "createdAt", "updatedAt"]
+    },
+    "FamilyCustomGroup": {
+      "title": "FamilyCustomGroup",
+      "description": "Custom family chat group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "color": { "type": "string", "maxLength": 32 },
+        "icon": { "type": "string", "maxLength": 64 },
+        "memberIds": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "name", "memberIds", "createdBy", "createdAt", "updatedAt"]
+    },
+    "FamilySettings": {
+      "title": "FamilySettings",
+      "description": "Shared application display and notification settings.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "headerTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "headerSubtitle": { "type": "string", "maxLength": 120 },
+        "familyTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "soundNotifEnabled": { "type": "boolean" },
+        "notifMuted": { "type": "boolean" },
+        "showBlast": { "type": "boolean" },
+        "showStories": { "type": "boolean" },
+        "showInfografis": { "type": "boolean" },
+        "showEvents": { "type": "boolean" },
+        "showChat": { "type": "boolean" },
+        "showCity": { "type": "boolean" },
+        "showBirthDate": { "type": "boolean" },
+        "showParent": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "visibility", "headerTitle", "familyTitle", "updatedAt"]
+    },
+    "FamilyDonation": {
+      "title": "FamilyDonation",
+      "description": "Open family donation campaign with multi e-wallet and bank holding accounts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "targetAmount": { "type": "integer" },
+        "collectedAmount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "wallets": { "type": "array" },
+        "createdByMemberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "title", "targetAmount", "collectedAmount", "status", "wallets", "createdByMemberId", "createdByName", "createdAt", "updatedAt"]
+    },
+    "FamilyDonationEntry": {
+      "title": "FamilyDonationEntry",
+      "description": "Individual donation contribution record mapped to a holding e-wallet or bank account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["family"] },
+        "donationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "donorMemberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "donorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "walletProvider": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "amount": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "visibility", "donationId", "donorMemberId", "donorName", "walletProvider", "amount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/TestConnection" },
+      "description": "Connectivity check document."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user account PII and linked member mapping."
+    },
+    "/family_members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Shared family directory and tree nodes."
+    },
+    "/family_posts/{postId}": {
+      "schema": { "$ref": "#/entities/FamilyPost" },
+      "description": "Shared family feed posts."
+    },
+    "/family_chats/{chatId}": {
+      "schema": { "$ref": "#/entities/FamilyChat" },
+      "description": "Shared family chat messages."
+    },
+    "/family_events/{eventId}": {
+      "schema": { "$ref": "#/entities/FamilyEvent" },
+      "description": "Shared family meetings and events."
+    },
+    "/family_statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/FamilyStatus" },
+      "description": "Family status updates."
+    },
+    "/family_custom_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/FamilyCustomGroup" },
+      "description": "Custom family chat groups."
+    },
+    "/family_meta/{docId}": {
+      "schema": { "$ref": "#/entities/FamilySettings" },
+      "description": "Application settings."
+    },
+    "/family_donations/{donationId}": {
+      "schema": { "$ref": "#/entities/FamilyDonation" },
+      "description": "Open family donation campaigns and multi e-wallet holding accounts."
+    },
+    "/family_donation_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/FamilyDonationEntry" },
+      "description": "Donation contribution entries per campaign."
+    }
+  }
+}

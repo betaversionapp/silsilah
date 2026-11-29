@@ -1,0 +1,23 @@
+# Security Specification & TDD (KeluargaKita)
+
+## Data Invariants
+1. Private PII (`email`, `phone`) is strictly isolated in `/users/{userId}` and readable/writable only by the owning UID (`request.auth.uid == userId`) or an admin (`opixspy@gmail.com`).
+2. Shared family collections (`/family_members`, `/family_posts`, `/family_chats`, `/family_events`, `/family_statuses`, `/family_custom_groups`, `/family_meta`, `/family_donations`, `/family_donation_entries`) require verified Firebase authentication (`email_verified == true` or `phone_number != null`) and enforce strict field allowlists, size bounds, and `visibility == 'family'`.
+3. `ownerUid` and `createdAt` are immutable after creation; `createdAt` and `updatedAt` must match `request.time`.
+4. Document IDs must match `^[a-zA-Z0-9_-]+$` and be <= 128 chars.
+5. Passwords for per-user login are never stored in Firestore or client storage; they are hashed server-side with per-user salt via `crypto.scryptSync` and verified via `crypto.timingSafeEqual`.
+6. Donation contribution entries (`/family_donation_entries`) must reference an existing `/family_donations/{donationId}` document (`exists()`), enforce minimum amount (`>= 1000`), and are immutable after creation (`update: false`).
+
+## Dirty Dozen Payloads (Expected: PERMISSION_DENIED)
+1. Unauthenticated read/write to `/users/uid1`.
+2. Authenticated non-owner read/write to `/users/otherUid` (PII leak attempt).
+3. `list` query on `/users` collection.
+4. Spoofed `ownerUid` on `/family_posts` create (`ownerUid != request.auth.uid`).
+5. Shadow/ghost field injection (`isAdmin: true`) on `/family_members` create or update.
+6. Unverified email account (`email_verified: false`) writing to `/family_posts`.
+7. Mutating `ownerUid` or `createdAt` during `/family_posts` or `/family_members` update.
+8. Client-forged `createdAt` timestamp (not equal to `request.time`).
+9. Oversized string (`name` > 100 chars or `text` > 2000 chars) on `/family_chats`.
+10. Unbounded array (`memberIds` > 100 items on `/family_custom_groups`, `wallets` > 15 items on `/family_donations`).
+11. Invalid `deceasedTitle` (`"Wafat"` instead of `""`, `"Almarhum"`, `"Almarhumah"`) or invalid `gender` (`"Unknown"` instead of `""`, `"Laki-laki"`, `"Perempuan"`) on `/family_members/{id}`.
+12. Orphaned `/family_donation_entries` referencing a non-existent `donationId`, or non-owner deleting another user's `/family_posts` or `/family_donations`.

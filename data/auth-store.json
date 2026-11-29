@@ -1,0 +1,78 @@
+{
+  "members": [
+    {
+      "id": "m1",
+      "name": "Al Mansyur",
+      "username": "almansyur",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m2",
+      "name": "Hj Sawa",
+      "username": "hjsawa",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m3",
+      "name": "Taufik Rachman",
+      "username": "taufik",
+      "email": "opixspy@gmail.com",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m4",
+      "name": "Muchlis Surachman",
+      "username": "muchlis",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m5",
+      "name": "Yuyun",
+      "username": "yuyun",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m6",
+      "name": "Fachri",
+      "username": "fachri",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m7",
+      "name": "Farrell",
+      "username": "farrell",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    },
+    {
+      "id": "m8",
+      "name": "Astri",
+      "username": "astri",
+      "email": "",
+      "phone": "",
+      "gender": "Laki-laki"
+    }
+  ],
+  "credentials": {
+    "m_3627d4e24b": {
+      "salt": "2bafee49d1df5c9893df2690741de352",
+      "hash": "6c7bb93be6f77479b5200e365741623463894aa92257cbc1447840efcd4aada090b2be2987dc858fb16c9aec68c5b73570ecfe799d6b1c72d751e016e19364b8",
+      "updatedAt": 1795944422120
+    }
+  },
+  "firebaseUidLinks": {
+    "QYelQ5X3b0br8LCDNDyYfa3o0PN2": "m3"
+  }
+}
