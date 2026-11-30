@@ -80,28 +80,123 @@ export function getGenderMeta(gender, fallbackHint = '') {
   };
 }
 
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com',
+  'tempmail.com',
+  'temp-mail.org',
+  'guerrillamail.com',
+  'yopmail.com',
+  'trashmail.com',
+  'throwawaymail.com',
+  'getnada.com',
+  'dispostable.com',
+  'fakeinbox.com',
+  'maildrop.cc',
+  'sharklasers.com',
+  'mohmal.com',
+  'mintemail.com',
+  '10minutemail.com',
+]);
+
+const JUNK_IDENTIFIER_RE = /^(?:(?:test|testing|fake|dummy|spam|sampah|bot)(?:[._-]?(?:user|akun|account))?|asdf|asdfg|qwerty|zxcv|admin123|user123|anon|anonymous|null|undefined|coba|cobain|xxx+)\d*$/i;
+
+export function isLikelyFakeAccount({ name = '', username = '', email = '', phone = '' } = {}) {
+  const cleanName = String(name || '').trim();
+  const cleanUser = normalizeUsername(username);
+  const cleanEmail = normalizeEmail(email);
+  const rawPhoneDigits = String(phone || '').replace(/[^0-9]/g, '');
+
+  if (cleanEmail) {
+    const [localPart, domain] = cleanEmail.split('@');
+    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+      return {
+        fake: true,
+        reason: 'Email sementara/disposable tidak diizinkan. Gunakan email asli yang terverifikasi.',
+      };
+    }
+    if (JUNK_IDENTIFIER_RE.test(localPart) || /(.)\1{4,}/.test(localPart)) {
+      return {
+        fake: true,
+        reason: 'Alamat email terindikasi akun percobaan/spam. Gunakan email asli Anda.',
+      };
+    }
+  }
+
+  if (cleanUser) {
+    if (JUNK_IDENTIFIER_RE.test(cleanUser) || /(.)\1{4,}/.test(cleanUser)) {
+      return {
+        fake: true,
+        reason: 'Username terindikasi spam/fake (hindari test, fake, asdf, atau huruf berulang).',
+      };
+    }
+  }
+
+  if (cleanName) {
+    const tokens = cleanName.toLowerCase().split(/\s+/).filter(Boolean);
+    if (
+      tokens.some((t) => /^(fake|spam|sampah|dummy|asdf|qwerty|bot|testing)$/i.test(t)) ||
+      JUNK_IDENTIFIER_RE.test(cleanName) ||
+      /(.)\1{4,}/.test(cleanName.replace(/\s+/g, ''))
+    ) {
+      return {
+        fake: true,
+        reason: 'Nama terindikasi data palsu/spam. Gunakan nama panggilan atau nama asli keluarga.',
+      };
+    }
+  }
+
+  if (rawPhoneDigits) {
+    const localDigits = rawPhoneDigits.startsWith('62') ? rawPhoneDigits.slice(2) : rawPhoneDigits;
+    if (
+      /(.)\1{5,}/.test(rawPhoneDigits) ||
+      /^(0123456789|123456789|1234567890|81234567890)$/.test(localDigits)
+    ) {
+      return {
+        fake: true,
+        reason: 'Nomor HP terindikasi nomor acak/palsu. Masukkan nomor HP aktif Anda.',
+      };
+    }
+  }
+
+  return { fake: false, reason: '' };
+}
+
+function formatReadableNameFromSeed(seed) {
+  const cleaned = String(seed || '')
+    .replace(/^@+/, '')
+    .replace(/[._-]+/g, ' ')
+    .trim();
+  if (!cleaned) return 'Anggota Baru';
+  return cleaned
+    .split(/\s+/)
+    .slice(0, 4)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+    .slice(0, 100);
+}
+
 export function validateSignupInput(payload = {}, existingDirectory = []) {
-  const name = String(payload.name || '').trim().slice(0, 100);
-  if (!name || name.length < 2) {
-    return { ok: false, status: 400, error: 'INVALID_NAME', message: 'Nama lengkap wajib diisi (minimal 2 karakter).' };
-  }
+  let explicitUsername = String(payload.username || '').trim();
+  let rawEmail = String(payload.email || '').trim();
+  let rawPhone = String(payload.phone || '').trim();
 
-  const genderRaw = String(payload.gender || '').trim();
-  if (genderRaw && !['Laki-laki', 'Perempuan', 'L', 'P', 'male', 'female'].includes(genderRaw) && !['laki-laki', 'perempuan'].includes(genderRaw.toLowerCase())) {
-    return { ok: false, status: 400, error: 'INVALID_GENDER', message: 'Pilih jenis kelamin Laki-laki atau Perempuan.' };
+  const unifiedIdentifier = String(payload.identifier || '').trim();
+  if (unifiedIdentifier && !explicitUsername && !rawEmail && !rawPhone) {
+    if (unifiedIdentifier.includes('@')) {
+      rawEmail = unifiedIdentifier;
+    } else if (/^[+\d\s().-]{7,20}$/.test(unifiedIdentifier) && unifiedIdentifier.replace(/[^0-9]/g, '').length >= 8) {
+      rawPhone = unifiedIdentifier;
+    } else {
+      explicitUsername = unifiedIdentifier;
+    }
   }
-  const gender = normalizeGender(genderRaw, name);
-
-  const explicitUsername = String(payload.username || '').trim();
-  const rawEmail = String(payload.email || '').trim();
-  const rawPhone = String(payload.phone || '').trim();
 
   if (!explicitUsername && !rawEmail && !rawPhone) {
     return {
       ok: false,
       status: 400,
       error: 'MISSING_IDENTIFIER',
-      message: 'Isi minimal salah satu: Username, Email, atau Nomor HP untuk login.',
+      message: 'Isi minimal salah satu: Username, Email, atau Nomor HP untuk daftar.',
     };
   }
 
@@ -127,11 +222,45 @@ export function validateSignupInput(payload = {}, existingDirectory = []) {
     return { ok: false, status: 400, error: 'INVALID_USERNAME', message: 'Username minimal 3 karakter (huruf, angka, titik, atau underscore).' };
   }
 
+  const rawName = String(payload.name || '').trim().slice(0, 100);
+  if (rawName && rawName.length < 2) {
+    return { ok: false, status: 400, error: 'INVALID_NAME', message: 'Nama tampilan minimal 2 karakter jika diisi.' };
+  }
+
+  const fakeCheck = isLikelyFakeAccount({
+    name: rawName,
+    username: username || explicitUsername,
+    email,
+    phone,
+  });
+  if (fakeCheck.fake) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'SUSPECTED_FAKE_ACCOUNT',
+      message: fakeCheck.reason,
+    };
+  }
+
+  const name = rawName || (
+    username
+      ? formatReadableNameFromSeed(username)
+      : email
+        ? formatReadableNameFromSeed(email.split('@')[0])
+        : `Anggota ${phone.replace(/[^0-9]/g, '').slice(-4)}`
+  );
+
+  const genderRaw = String(payload.gender || '').trim();
+  if (genderRaw && !['Laki-laki', 'Perempuan', 'L', 'P', 'male', 'female'].includes(genderRaw) && !['laki-laki', 'perempuan'].includes(genderRaw.toLowerCase())) {
+    return { ok: false, status: 400, error: 'INVALID_GENDER', message: 'Pilih jenis kelamin Laki-laki atau Perempuan.' };
+  }
+  const gender = normalizeGender(genderRaw, name);
+
   const password = String(payload.password || '');
   if (password.length < 6 || password.length > 128) {
     return { ok: false, status: 400, error: 'WEAK_PASSWORD', message: 'Password wajib diisi minimal 6 karakter.' };
   }
-  if (payload.confirmPassword !== undefined && password !== String(payload.confirmPassword)) {
+  if (payload.confirmPassword !== undefined && String(payload.confirmPassword) !== '' && password !== String(payload.confirmPassword)) {
     return { ok: false, status: 400, error: 'PASSWORD_MISMATCH', message: 'Konfirmasi password tidak cocok.' };
   }
 
@@ -166,6 +295,7 @@ export function validateSignupInput(payload = {}, existingDirectory = []) {
   const allowedRelations = ['root', 'spouse', 'child', 'older_sibling', 'younger_sibling', 'parent'];
   const relationType = allowedRelations.includes(payload.relationType) ? payload.relationType : 'child';
   const relatedId = relationType === 'root' ? null : (String(payload.relatedId || '').trim().slice(0, 128) || null);
+  const branchName = String(payload.branchName || '').trim().slice(0, 80);
 
   return {
     ok: true,
@@ -181,6 +311,7 @@ export function validateSignupInput(payload = {}, existingDirectory = []) {
       role,
       relationType,
       relatedId,
+      branchName,
     },
   };
 }
@@ -504,6 +635,98 @@ export function buildUserSidebarSilsilah(members = [], anchorMemberId = null) {
   };
 }
 
+export function extractLineageBranches(members = []) {
+  if (!Array.isArray(members) || members.length === 0) return [];
+  const indexMap = new Map();
+  const byId = new Map();
+  members.forEach((m, idx) => {
+    if (!m || !m.id) return;
+    indexMap.set(m.id, idx);
+    byId.set(m.id, m);
+  });
+
+  const adj = new Map();
+  byId.forEach((_, id) => adj.set(id, []));
+  byId.forEach((m) => {
+    const relType = m.relationType || 'root';
+    if (relType === 'root') return;
+    if (m.relatedId && m.relatedId !== m.id && byId.has(m.relatedId)) {
+      adj.get(m.id).push(m.relatedId);
+      adj.get(m.relatedId).push(m.id);
+    }
+  });
+
+  const computedGens = computeFamilyGenerations(members);
+  const visited = new Set();
+  const rawBranches = [];
+
+  members.forEach((m) => {
+    if (!m || !m.id || visited.has(m.id)) return;
+    const compIds = [];
+    const queue = [m.id];
+    visited.add(m.id);
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      compIds.push(curr);
+      (adj.get(curr) || []).forEach((nxt) => {
+        if (!visited.has(nxt)) {
+          visited.add(nxt);
+          queue.push(nxt);
+        }
+      });
+    }
+
+    compIds.sort((a, b) => (indexMap.get(a) ?? 0) - (indexMap.get(b) ?? 0));
+    const compMembers = compIds.map((id) => byId.get(id)).filter(Boolean);
+    const rootMember =
+      compMembers.find((x) => (x.relationType || 'root') === 'root') ||
+      [...compMembers].sort((a, b) => (computedGens.get(a.id) || 1) - (computedGens.get(b.id) || 1))[0] ||
+      compMembers[0];
+
+    const genSet = new Set(compMembers.map((x) => computedGens.get(x.id) || Number(x.gen) || 1));
+    rawBranches.push({
+      branchId: rootMember.id,
+      branchName: String(rootMember.branchName || '').trim(),
+      rootMember,
+      memberIds: compIds,
+      memberCount: compMembers.length,
+      genCount: genSet.size,
+      firstIdx: indexMap.get(rootMember.id) ?? 0,
+      hasM1: compIds.includes('m1'),
+    });
+  });
+
+  if (rawBranches.length === 0) return [];
+
+  let mainBranchId = rawBranches[0].branchId;
+  const m1Branch = rawBranches.find((b) => b.hasM1);
+  if (m1Branch) {
+    mainBranchId = m1Branch.branchId;
+  } else {
+    const sortedBySize = [...rawBranches].sort((a, b) => b.memberCount - a.memberCount || a.firstIdx - b.firstIdx);
+    mainBranchId = sortedBySize[0].branchId;
+  }
+
+  return rawBranches
+    .map((b) => {
+      const isMain = b.branchId === mainBranchId;
+      const customLabel = b.branchName;
+      const label = customLabel || (isMain ? `Keluarga Utama (${b.rootMember.name})` : `Cabang ${b.rootMember.name}`);
+      return {
+        branchId: b.branchId,
+        label,
+        branchName: customLabel,
+        rootMember: b.rootMember,
+        memberIds: b.memberIds,
+        memberCount: b.memberCount,
+        genCount: b.genCount,
+        isMain,
+        firstIdx: b.firstIdx,
+      };
+    })
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain) || a.firstIdx - b.firstIdx);
+}
+
 export function buildFamilyGraphLayout(members = [], options = {}) {
   const nodeWidth = Number(options.nodeWidth) || 200;
   const nodeHeight = Number(options.nodeHeight) || 114;
@@ -513,9 +736,27 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   const padding = Number(options.padding) || 32;
   const genFilter = options.genFilter !== undefined ? String(options.genFilter) : 'all';
   const branchFilter = options.branchFilter !== undefined ? String(options.branchFilter) : 'all';
+  const lineageRootId = options.lineageRootId !== undefined ? String(options.lineageRootId) : 'all';
+  const collapsedSet = new Set(
+    Array.isArray(options.collapsedUnitIds)
+      ? options.collapsedUnitIds
+      : options.collapsedUnitIds instanceof Set
+        ? Array.from(options.collapsedUnitIds)
+        : []
+  );
 
   if (!Array.isArray(members) || members.length === 0) {
-    return { nodes: [], edges: [], generations: [], width: 400, height: 240 };
+    return {
+      nodes: [],
+      edges: [],
+      generations: [],
+      unitPillAnchors: [],
+      collapsibleUnitIds: [],
+      hiddenByGroupCount: 0,
+      totalInLineage: 0,
+      width: 400,
+      height: 240,
+    };
   }
 
   const computedGens = computeFamilyGenerations(members);
@@ -526,8 +767,21 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
 
   const allById = new Map(normalizedMembers.map((m) => [m.id, m]));
 
-  // Filter active members
+  // Filter active members by lineage branch first if selected
   let activeMembers = [...normalizedMembers];
+  if (lineageRootId !== 'all') {
+    const lineages = extractLineageBranches(normalizedMembers);
+    const chosenLineage = lineages.find(
+      (l) => l.branchId === lineageRootId || l.memberIds.includes(lineageRootId)
+    );
+    if (chosenLineage) {
+      const keepLineage = new Set(chosenLineage.memberIds);
+      activeMembers = activeMembers.filter((m) => keepLineage.has(m.id));
+    }
+  }
+
+  const totalInLineage = activeMembers.length;
+
   if (branchFilter !== 'all' && allById.has(branchFilter)) {
     const keepIds = new Set([branchFilter]);
     let expanded = true;
@@ -549,7 +803,17 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   }
 
   if (activeMembers.length === 0) {
-    return { nodes: [], edges: [], generations: [], width: 400, height: 240 };
+    return {
+      nodes: [],
+      edges: [],
+      generations: [],
+      unitPillAnchors: [],
+      collapsibleUnitIds: [],
+      hiddenByGroupCount: 0,
+      totalInLineage,
+      width: 400,
+      height: 240,
+    };
   }
 
   const activeById = new Map(activeMembers.map((m) => [m.id, m]));
@@ -592,6 +856,7 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
         gen: Number(m.gen) || 1,
         parentUnitId: null,
         childrenUnitIds: [],
+        visibleChildrenUnitIds: [],
         unitWidth: nodeWidth,
         subtreeWidth: nodeWidth,
         xCenter: 0,
@@ -620,6 +885,7 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
         gen: Number(m.gen) || 1,
         parentUnitId: null,
         childrenUnitIds: [],
+        visibleChildrenUnitIds: [],
         unitWidth: nodeWidth,
         subtreeWidth: nodeWidth,
         xCenter: 0,
@@ -655,22 +921,75 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
     });
   });
 
-  const rootUnits = units
-    .filter((u) => !u.parentUnitId)
+  // Compute full descendant statistics per unit (for Group/Ungroup infographic badges)
+  const descendantStatsMap = new Map();
+  function computeDescendantStats(unitId, pathVisited = new Set()) {
+    if (pathVisited.has(unitId)) return { unitIds: [], memberCount: 0 };
+    pathVisited.add(unitId);
+    const unit = unitsById.get(unitId);
+    if (!unit) return { unitIds: [], memberCount: 0 };
+    let unitIds = [];
+    let memberCount = 0;
+    unit.childrenUnitIds.forEach((cId) => {
+      if (pathVisited.has(cId)) return;
+      const cUnit = unitsById.get(cId);
+      if (!cUnit) return;
+      unitIds.push(cId);
+      memberCount += cUnit.members.length;
+      const sub = computeDescendantStats(cId, new Set(pathVisited));
+      sub.unitIds.forEach((subId) => {
+        if (!unitIds.includes(subId)) {
+          unitIds.push(subId);
+          memberCount += unitsById.get(subId)?.members.length || 0;
+        }
+      });
+    });
+    return { unitIds, memberCount };
+  }
+
+  const collapsibleUnitIds = [];
+  units.forEach((u) => {
+    const stats = computeDescendantStats(u.id);
+    descendantStatsMap.set(u.id, stats);
+    if (stats.memberCount > 0) collapsibleUnitIds.push(u.id);
+  });
+
+  // Hide descendants of collapsed parent units
+  const hiddenUnitIds = new Set();
+  collapsedSet.forEach((cUnitId) => {
+    const stats = descendantStatsMap.get(cUnitId);
+    if (stats) {
+      stats.unitIds.forEach((dId) => hiddenUnitIds.add(dId));
+    }
+  });
+
+  const visibleUnits = units.filter((u) => !hiddenUnitIds.has(u.id));
+  const hiddenByGroupCount = units
+    .filter((u) => hiddenUnitIds.has(u.id))
+    .reduce((sum, u) => sum + u.members.length, 0);
+
+  visibleUnits.forEach((u) => {
+    u.visibleChildrenUnitIds = collapsedSet.has(u.id)
+      ? []
+      : u.childrenUnitIds.filter((cId) => !hiddenUnitIds.has(cId));
+  });
+
+  const rootUnits = visibleUnits
+    .filter((u) => !u.parentUnitId || hiddenUnitIds.has(u.parentUnitId))
     .sort((a, b) => a.gen - b.gen || String(a.anchorId).localeCompare(String(b.anchorId)));
 
   // Guard against cycles when computing subtree widths & positions
   const widthVisited = new Set();
   function computeSubtreeWidth(unitId) {
     const unit = unitsById.get(unitId);
-    if (!unit || widthVisited.has(unitId)) return unit ? unit.unitWidth : nodeWidth;
+    if (!unit || hiddenUnitIds.has(unitId) || widthVisited.has(unitId)) return unit ? unit.unitWidth : nodeWidth;
     widthVisited.add(unitId);
-    if (unit.childrenUnitIds.length === 0) {
+    if (unit.visibleChildrenUnitIds.length === 0) {
       unit.subtreeWidth = unit.unitWidth;
       return unit.subtreeWidth;
     }
     let childrenSum = 0;
-    unit.childrenUnitIds.forEach((cId, idx) => {
+    unit.visibleChildrenUnitIds.forEach((cId, idx) => {
       childrenSum += computeSubtreeWidth(cId);
       if (idx > 0) childrenSum += siblingGap;
     });
@@ -683,22 +1002,22 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   const posVisited = new Set();
   function positionSubtree(unitId, leftX) {
     const unit = unitsById.get(unitId);
-    if (!unit || posVisited.has(unitId)) return;
+    if (!unit || hiddenUnitIds.has(unitId) || posVisited.has(unitId)) return;
     posVisited.add(unitId);
 
-    if (unit.childrenUnitIds.length === 0) {
+    if (unit.visibleChildrenUnitIds.length === 0) {
       unit.xCenter = leftX + unit.subtreeWidth / 2;
       return;
     }
 
-    const totalChildrenWidth = unit.childrenUnitIds.reduce(
+    const totalChildrenWidth = unit.visibleChildrenUnitIds.reduce(
       (sum, cId, idx) => sum + unitsById.get(cId).subtreeWidth + (idx > 0 ? siblingGap : 0),
       0
     );
     let cursor = leftX + Math.max(0, (unit.subtreeWidth - totalChildrenWidth) / 2);
     const childCenters = [];
 
-    unit.childrenUnitIds.forEach((cId) => {
+    unit.visibleChildrenUnitIds.forEach((cId) => {
       const child = unitsById.get(cId);
       positionSubtree(cId, cursor);
       childCenters.push(child.xCenter);
@@ -715,26 +1034,34 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   });
 
   // Position any unvisited cycle nodes gracefully
-  units.forEach((u) => {
+  visibleUnits.forEach((u) => {
     if (!posVisited.has(u.id)) {
       u.xCenter = rootCursor + u.unitWidth / 2;
       rootCursor += u.unitWidth + siblingGap;
     }
   });
 
-  const minGen = Math.min(...units.map((u) => u.gen));
-  const maxGen = Math.max(...units.map((u) => u.gen));
+  const minGen = Math.min(...visibleUnits.map((u) => u.gen));
+  const maxGen = Math.max(...visibleUnits.map((u) => u.gen));
 
   // Assign individual node coordinates
   const nodePositions = new Map();
-  units.forEach((unit) => {
+  visibleUnits.forEach((unit) => {
     const y = padding + (unit.gen - minGen) * (nodeHeight + levelGap);
     unit.y = y;
+    const stats = descendantStatsMap.get(unit.id) || { memberCount: 0 };
+    const unitGroupInfo = {
+      unitId: unit.id,
+      canGroup: stats.memberCount > 0,
+      isCollapsed: collapsedSet.has(unit.id),
+      descendantCount: stats.memberCount,
+    };
     let nx = unit.xCenter - unit.unitWidth / 2;
     unit.members.forEach((m) => {
       nodePositions.set(m.id, {
         member: m,
         unitId: unit.id,
+        unitGroupInfo,
         x: Math.round(nx),
         y: Math.round(y),
         width: nodeWidth,
@@ -771,11 +1098,14 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   // Build SVG edges from finalized coordinates
   const edges = [];
   const unitAnchorPoints = new Map();
+  const unitPillAnchors = [];
 
-  units.forEach((unit) => {
+  visibleUnits.forEach((unit) => {
     const unitNodes = unit.members.map((m) => nodePositions.get(m.id)).filter(Boolean);
     if (unitNodes.length === 0) return;
 
+    let anchorX;
+    let bottomY;
     if (unitNodes.length >= 2) {
       for (let i = 0; i < unitNodes.length - 1; i++) {
         const left = unitNodes[i];
@@ -798,24 +1128,41 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
       }
       const first = unitNodes[0];
       const second = unitNodes[1];
+      anchorX = Math.round((first.x + first.width + second.x) / 2);
+      bottomY = first.y + first.height;
       unitAnchorPoints.set(unit.id, {
-        sourceX: Math.round((first.x + first.width + second.x) / 2),
+        sourceX: anchorX,
         sourceY: first.y + Math.round(first.height / 2),
-        bottomY: first.y + first.height,
+        bottomY,
       });
     } else {
       const single = unitNodes[0];
+      anchorX = single.x + Math.round(single.width / 2);
+      bottomY = single.y + single.height;
       unitAnchorPoints.set(unit.id, {
-        sourceX: single.x + Math.round(single.width / 2),
-        sourceY: single.y + single.height,
-        bottomY: single.y + single.height,
+        sourceX: anchorX,
+        sourceY: bottomY,
+        bottomY,
+      });
+    }
+
+    const stats = descendantStatsMap.get(unit.id) || { memberCount: 0 };
+    if (stats.memberCount > 0) {
+      unitPillAnchors.push({
+        unitId: unit.id,
+        anchorName: unit.members[0]?.name || '',
+        x: anchorX,
+        y: bottomY + 14,
+        canGroup: true,
+        isCollapsed: collapsedSet.has(unit.id),
+        descendantCount: stats.memberCount,
       });
     }
   });
 
-  // Parent -> Child orthogonal connectors
-  units.forEach((unit) => {
-    if (!unit.parentUnitId) return;
+  // Parent -> Child orthogonal connectors (only for visible units)
+  visibleUnits.forEach((unit) => {
+    if (!unit.parentUnitId || hiddenUnitIds.has(unit.parentUnitId)) return;
     const pAnchor = unitAnchorPoints.get(unit.parentUnitId);
     const childPos = nodePositions.get(unit.anchorId);
     if (!pAnchor || !childPos) return;
@@ -839,8 +1186,10 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
   });
 
   // Sibling connector if siblings exist in active view without a visible parent unit
+  const visibleMemberIds = new Set(visibleUnits.flatMap((u) => u.members.map((m) => m.id)));
   activeMembers.forEach((m) => {
-    if ((m.relationType === 'older_sibling' || m.relationType === 'younger_sibling') && m.relatedId && activeById.has(m.relatedId)) {
+    if (!visibleMemberIds.has(m.id)) return;
+    if ((m.relationType === 'older_sibling' || m.relationType === 'younger_sibling') && m.relatedId && visibleMemberIds.has(m.relatedId)) {
       const mUnit = unitsById.get(memberToUnitId.get(m.id));
       const relUnit = unitsById.get(memberToUnitId.get(m.relatedId));
       if (mUnit && relUnit && mUnit.id !== relUnit.id && !mUnit.parentUnitId && !relUnit.parentUnitId) {
@@ -887,7 +1236,11 @@ export function buildFamilyGraphLayout(members = [], options = {}) {
     nodes,
     edges,
     generations,
+    unitPillAnchors,
+    collapsibleUnitIds,
+    hiddenByGroupCount,
+    totalInLineage,
     width: Math.max(480, Math.round(maxRight + padding)),
-    height: Math.max(260, Math.round(maxBottom + padding)),
+    height: Math.max(280, Math.round(maxBottom + padding + 26)),
   };
 }

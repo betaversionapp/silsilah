@@ -54,7 +54,7 @@ service cloud.firestore {
 
     function isValidFamilyMember(data) {
       return data.keys().hasAll(['id', 'ownerUid', 'visibility', 'name', 'gen', 'role', 'city', 'relationType', 'avatar', 'online', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'ownerUid', 'visibility', 'name', 'username', 'gender', 'gen', 'role', 'city', 'birthDate', 'isDeceased', 'deceasedTitle', 'deathDate', 'relationType', 'relatedId', 'avatar', 'online', 'updatedAtMs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'visibility', 'name', 'username', 'gender', 'gen', 'role', 'city', 'birthDate', 'isDeceased', 'deceasedTitle', 'deathDate', 'relationType', 'relatedId', 'branchName', 'verified', 'verificationMethod', 'avatar', 'online', 'updatedAtMs', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
         data.visibility == 'family' &&
@@ -70,6 +70,9 @@ service cloud.firestore {
         (!('deathDate' in data) || (data.deathDate is string && data.deathDate.size() <= 20)) &&
         data.relationType in ['root', 'spouse', 'child', 'older_sibling', 'younger_sibling', 'parent'] &&
         (!('relatedId' in data) || data.relatedId == null || (data.relatedId is string && data.relatedId.size() <= 128)) &&
+        (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 80)) &&
+        (!('verified' in data) || data.verified is bool) &&
+        (!('verificationMethod' in data) || (data.verificationMethod is string && data.verificationMethod.size() <= 32)) &&
         data.avatar is string && data.avatar.size() <= 500000 &&
         data.online is bool &&
         (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
@@ -171,7 +174,7 @@ service cloud.firestore {
 
     function isValidFamilySettings(data) {
       return data.keys().hasAll(['ownerUid', 'visibility', 'headerTitle', 'familyTitle', 'updatedAt']) &&
-        data.keys().hasOnly(['ownerUid', 'visibility', 'headerTitle', 'headerSubtitle', 'familyTitle', 'soundNotifEnabled', 'notifMuted', 'showBlast', 'showStories', 'showInfografis', 'showEvents', 'showChat', 'showCity', 'showBirthDate', 'showParent', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'visibility', 'headerTitle', 'headerSubtitle', 'familyTitle', 'soundNotifEnabled', 'notifMuted', 'showBlast', 'showStories', 'showInfografis', 'showEvents', 'showChat', 'showCity', 'showBirthDate', 'showParent', 'showFeed', 'showTree', 'showDonations', 'showGallery', 'showUserMenu', 'showSettingsMenu', 'updatedAt']) &&
         data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
         data.visibility == 'family' &&
         data.headerTitle is string && data.headerTitle.size() >= 1 && data.headerTitle.size() <= 80 &&
@@ -187,6 +190,12 @@ service cloud.firestore {
         (!('showCity' in data) || data.showCity is bool) &&
         (!('showBirthDate' in data) || data.showBirthDate is bool) &&
         (!('showParent' in data) || data.showParent is bool) &&
+        (!('showFeed' in data) || data.showFeed is bool) &&
+        (!('showTree' in data) || data.showTree is bool) &&
+        (!('showDonations' in data) || data.showDonations is bool) &&
+        (!('showGallery' in data) || data.showGallery is bool) &&
+        (!('showUserMenu' in data) || data.showUserMenu is bool) &&
+        (!('showSettingsMenu' in data) || data.showSettingsMenu is bool) &&
         data.updatedAt is timestamp;
     }
 
@@ -255,7 +264,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(userId);
     }
 
-    // Multi-user collaborative family tree directory (no private PII)
+    // Multi-user family tree directory: only Super Admin can manage other members or delete
     match /family_members/{memberId} {
       allow get: if isVerifiedUser() && isValidId(memberId) && existing().visibility == 'family';
       allow list: if isVerifiedUser() && resource.data.visibility == 'family';
@@ -264,7 +273,8 @@ service cloud.firestore {
         incoming().id == memberId &&
         incoming().ownerUid == request.auth.uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (isAdmin() || !('verified' in incoming()) || incoming().verified == false);
       allow update: if isVerifiedUser() && isValidId(memberId) &&
         isValidFamilyMember(incoming()) &&
         incoming().id == existing().id &&
@@ -273,9 +283,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           isAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'username', 'gender', 'gen', 'role', 'city', 'birthDate', 'isDeceased', 'deceasedTitle', 'deathDate', 'relationType', 'relatedId', 'avatar', 'online', 'updatedAtMs', 'updatedAt'])
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'username', 'gender', 'role', 'city', 'birthDate', 'isDeceased', 'deceasedTitle', 'deathDate', 'avatar', 'online', 'updatedAtMs', 'updatedAt']))
         );
-      allow delete: if isVerifiedUser() && isValidId(memberId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow delete: if isAdmin() && isValidId(memberId);
     }
 
     match /family_posts/{postId} {
@@ -387,18 +397,14 @@ service cloud.firestore {
     match /family_meta/{docId} {
       allow get: if isVerifiedUser() && isValidId(docId) && existing().visibility == 'family';
       allow list: if isVerifiedUser() && resource.data.visibility == 'family';
-      allow create: if isVerifiedUser() && isValidId(docId) &&
+      allow create: if isAdmin() && isValidId(docId) &&
         isValidFamilySettings(incoming()) &&
         incoming().ownerUid == request.auth.uid &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(docId) &&
+      allow update: if isAdmin() && isValidId(docId) &&
         isValidFamilySettings(incoming()) &&
         incoming().ownerUid == existing().ownerUid &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['headerTitle', 'headerSubtitle', 'familyTitle', 'soundNotifEnabled', 'notifMuted', 'showBlast', 'showStories', 'showInfografis', 'showEvents', 'showChat', 'showCity', 'showBirthDate', 'showParent', 'updatedAt'])
-        );
+        incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(docId);
     }
 

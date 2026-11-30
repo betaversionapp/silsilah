@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   normalizeGender,
   getGenderMeta,
+  isLikelyFakeAccount,
   validateSignupInput,
   computeFamilyGenerations,
   buildUserSidebarSilsilah,
+  extractLineageBranches,
   buildFamilyGraphLayout,
 } from '../family-graph.js';
 
@@ -206,4 +208,72 @@ test('buildFamilyGraphLayout positions 3 generations without horizontal overlap 
   assert.equal(branchIds.has('m5'), true);
   assert.equal(branchIds.has('m8'), true);
   assert.equal(branchIds.has('m1'), false);
+});
+
+test('validateSignupInput allows minimal 2-field signup and blocks fake/spam accounts', () => {
+  const existing = [];
+
+  // Minimal username + password only (no name, city, or relation)
+  const minimalUser = validateSignupInput({ identifier: 'rahmat.putra', password: 'secret123' }, existing);
+  assert.equal(minimalUser.ok, true);
+  assert.equal(minimalUser.data.username, 'rahmat.putra');
+  assert.equal(minimalUser.data.name, 'Rahmat Putra');
+
+  // Minimal email + password only
+  const minimalEmail = validateSignupInput({ identifier: 'dewi.sari@gmail.com', password: 'secret123' }, existing);
+  assert.equal(minimalEmail.ok, true);
+  assert.equal(minimalEmail.data.email, 'dewi.sari@gmail.com');
+  assert.equal(minimalEmail.data.gender, 'Perempuan');
+
+  // Minimal phone + password only
+  const minimalPhone = validateSignupInput({ identifier: '081355667788', password: 'secret123' }, existing);
+  assert.equal(minimalPhone.ok, true);
+  assert.equal(minimalPhone.data.phone, '+6281355667788');
+
+  // Anti-fake checks
+  assert.equal(isLikelyFakeAccount({ email: 'spam@mailinator.com' }).fake, true);
+  assert.equal(isLikelyFakeAccount({ username: 'asdf123' }).fake, true);
+  assert.equal(isLikelyFakeAccount({ phone: '08000000000' }).fake, true);
+
+  const rejectedFake = validateSignupInput({ identifier: 'bot99', password: 'secret123' }, existing);
+  assert.equal(rejectedFake.ok, false);
+  assert.equal(rejectedFake.error, 'SUSPECTED_FAKE_ACCOUNT');
+});
+
+test('extractLineageBranches separates independent lineages and buildFamilyGraphLayout supports Group/Ungroup', () => {
+  const members = [
+    { id: 'm1', name: 'Al Mansyur', gender: 'Laki-laki', relationType: 'root', relatedId: null },
+    { id: 'm2', name: 'Muchlis', gender: 'Laki-laki', relationType: 'child', relatedId: 'm1' },
+    { id: 'm3', name: 'Taufik', gender: 'Laki-laki', relationType: 'child', relatedId: 'm2' },
+    { id: 'm4', name: 'Astri', gender: 'Perempuan', relationType: 'spouse', relatedId: 'm3' },
+    { id: 'm5', name: 'Fachri', gender: 'Laki-laki', relationType: 'child', relatedId: 'm3' },
+    // Independent branch (tidak satu turunan)
+    { id: 'b1', name: 'Hendra', gender: 'Laki-laki', relationType: 'root', relatedId: null, branchName: 'Keluarga Besan Bandung' },
+    { id: 'b2', name: 'Novi', gender: 'Perempuan', relationType: 'child', relatedId: 'b1' },
+  ];
+
+  const lineages = extractLineageBranches(members);
+  assert.equal(lineages.length, 2);
+  assert.equal(lineages[0].branchId, 'm1');
+  assert.equal(lineages[0].isMain, true);
+  assert.equal(lineages[0].memberCount, 5);
+  assert.equal(lineages[1].branchId, 'b1');
+  assert.equal(lineages[1].isMain, false);
+  assert.equal(lineages[1].label, 'Keluarga Besan Bandung');
+  assert.equal(lineages[1].memberCount, 2);
+
+  // Filter layout to independent branch b1 only
+  const b1Graph = buildFamilyGraphLayout(members, { lineageRootId: 'b1' });
+  assert.equal(b1Graph.nodes.length, 2);
+  assert.deepEqual(b1Graph.nodes.map((n) => n.member.id).sort(), ['b1', 'b2']);
+
+  // Group (collapse) u_m3 in main lineage -> hides Fachri (m5)
+  const grouped = buildFamilyGraphLayout(members, { lineageRootId: 'm1', collapsedUnitIds: ['u_m3'] });
+  assert.equal(grouped.nodes.length, 4);
+  assert.equal(grouped.hiddenByGroupCount, 1);
+  assert.equal(grouped.nodes.some((n) => n.member.id === 'm5'), false);
+  const pillM3 = grouped.unitPillAnchors.find((p) => p.unitId === 'u_m3');
+  assert.ok(pillM3);
+  assert.equal(pillM3.isCollapsed, true);
+  assert.equal(pillM3.descendantCount, 1);
 });

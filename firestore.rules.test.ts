@@ -14,5 +14,7 @@ export const dirtyDozenPayloads = [
   { name: 'Unbounded group/wallet arrays', path: '/family_donations/d99', data: { wallets: Array(20).fill({}) }, expected: 'PERMISSION_DENIED' },
   { name: 'Invalid deceasedTitle enum on /family_members', path: '/family_members/m1', data: { deceasedTitle: 'Invalid' }, expected: 'PERMISSION_DENIED' },
   { name: 'Invalid gender enum on /family_members', path: '/family_members/m1', data: { gender: 'Unknown' }, expected: 'PERMISSION_DENIED' },
+  { name: 'Non-admin editing or deleting other /family_members', path: '/family_members/m2', auth: { uid: 'u1', email_verified: true }, data: { name: 'Hacked' }, expected: 'PERMISSION_DENIED' },
+  { name: 'Non-admin modifying /family_meta menu settings', path: '/family_meta/settings', auth: { uid: 'u1', email_verified: true }, data: { showUserMenu: false }, expected: 'PERMISSION_DENIED' },
   { name: 'Orphaned donation entry or non-owner delete', path: '/family_donation_entries/de99', data: { donationId: 'missing_id' }, expected: 'PERMISSION_DENIED' },
 ];

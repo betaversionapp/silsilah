@@ -43,6 +43,9 @@
         "deathDate": { "type": "string", "maxLength": 20 },
         "relationType": { "type": "string", "enum": ["root", "spouse", "child", "older_sibling", "younger_sibling", "parent"] },
         "relatedId": { "type": "string", "maxLength": 128 },
+        "branchName": { "type": "string", "maxLength": 80 },
+        "verified": { "type": "boolean" },
+        "verificationMethod": { "type": "string", "maxLength": 32 },
         "avatar": { "type": "string", "maxLength": 500000 },
         "online": { "type": "boolean" },
         "updatedAtMs": { "type": "number" },
@@ -178,6 +181,12 @@
         "showCity": { "type": "boolean" },
         "showBirthDate": { "type": "boolean" },
         "showParent": { "type": "boolean" },
+        "showFeed": { "type": "boolean" },
+        "showTree": { "type": "boolean" },
+        "showDonations": { "type": "boolean" },
+        "showGallery": { "type": "boolean" },
+        "showUserMenu": { "type": "boolean" },
+        "showSettingsMenu": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerUid", "visibility", "headerTitle", "familyTitle", "updatedAt"]

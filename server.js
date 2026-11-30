@@ -8,6 +8,7 @@ import {
   normalizeEmail,
   normalizePhone,
   normalizeGender,
+  isLikelyFakeAccount,
   validateSignupInput,
 } from './family-graph.js';
 
@@ -104,18 +105,24 @@ function loadAuthStore() {
           memberDirectory.set(String(m.id), {
             ...m,
             gender: normalizeGender(m.gender, m.name),
+            verified: m.verified !== undefined ? Boolean(m.verified) : true,
+            verificationMethod: m.verificationMethod || 'seed',
           });
         }
       });
     }
     if (raw?.credentials && typeof raw.credentials === 'object') {
       Object.entries(raw.credentials).forEach(([k, v]) => {
-        if (v && v.salt && v.hash) memberCredentials.set(k, v);
+        if (v && v.salt && v.hash && memberDirectory.has(k)) {
+          memberCredentials.set(k, v);
+        }
       });
     }
     if (raw?.firebaseUidLinks && typeof raw.firebaseUidLinks === 'object') {
       Object.entries(raw.firebaseUidLinks).forEach(([k, v]) => {
-        if (v) firebaseUidLinks.set(k, String(v));
+        if (v && memberDirectory.has(String(v))) {
+          firebaseUidLinks.set(k, String(v));
+        }
       });
     }
   } catch (err) {
@@ -191,6 +198,34 @@ function saveFamilyStateRelay() {
 }
 
 loadFamilyStateRelay();
+
+// Align gender and verification defaults between relay and auth directory on boot
+(function reconcileRelayAndDirectory() {
+  let authChanged = false;
+  let relayChanged = false;
+  if (Array.isArray(familyStateRelay.members)) {
+    familyStateRelay.members.forEach((rm) => {
+      if (!rm || !rm.id) return;
+      const dir = memberDirectory.get(rm.id);
+      const inferredGender = normalizeGender(rm.gender, rm.name);
+      if (rm.gender !== inferredGender) {
+        rm.gender = inferredGender;
+        relayChanged = true;
+      }
+      if (dir && dir.gender !== inferredGender) {
+        dir.gender = inferredGender;
+        authChanged = true;
+      }
+      if (dir && rm.verified === undefined) {
+        rm.verified = Boolean(dir.verified);
+        rm.verificationMethod = dir.verificationMethod || (rm.verified ? 'seed' : 'pending');
+        relayChanged = true;
+      }
+    });
+  }
+  if (authChanged) saveAuthStore();
+  if (relayChanged) saveFamilyStateRelay();
+})();
 
 // --- Real-Time SSE Client Registry & Broadcast ---
 const sseClients = new Set();
@@ -356,6 +391,8 @@ function resolveMemberForFirebaseUser(fbUser, preferredMemberId = '') {
     gender,
     email: fbUser.emailVerified ? fbUser.email : '',
     phone: fbUser.phone || '',
+    verified: Boolean(fbUser.emailVerified || fbUser.phone),
+    verificationMethod: fbUser.authMethod || 'firebase',
   };
   memberDirectory.set(newId, newMember);
   firebaseUidLinks.set(fbUser.uid, newId);
@@ -378,6 +415,8 @@ function resolveMemberForFirebaseUser(fbUser, preferredMemberId = '') {
       deathDate: '',
       relationType: 'child',
       relatedId: familyStateRelay.members[0]?.id || 'm1',
+      verified: newMember.verified,
+      verificationMethod: newMember.verificationMethod,
       avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(newMember.name)}&backgroundColor=${bg}`,
       online: true,
       updatedAtMs: Date.now(),
@@ -467,6 +506,8 @@ app.get('/api/auth/directory', (req, res) => {
     hasPassword: memberCredentials.has(m.id),
     hasEmail: Boolean(m.email),
     hasPhone: Boolean(m.phone),
+    verified: m.verified !== undefined ? Boolean(m.verified) : true,
+    verificationMethod: m.verificationMethod || 'seed',
   }));
   res.json({ members });
 });
@@ -487,6 +528,8 @@ app.get('/api/auth/me', async (req, res) => {
     hasPassword: session.memberId ? memberCredentials.has(session.memberId) : false,
     authMethod: session.authMethod,
     isAdmin: Boolean(session.isAdmin),
+    verified: member ? (member.verified !== undefined ? Boolean(member.verified) : true) : true,
+    verificationMethod: member?.verificationMethod || session.authMethod || 'seed',
     email: session.email || (member?.email || ''),
     phone: session.phone || (member?.phone || ''),
   });
@@ -519,6 +562,7 @@ app.post('/api/auth/signup', (req, res) => {
     else computedGen = Number(relatedInRelay.gen) || 2;
   }
 
+  const isSelfAdmin = Boolean(data.email && data.email === ADMIN_EMAIL);
   const dirEntry = {
     id: newId,
     name: data.name,
@@ -526,6 +570,8 @@ app.post('/api/auth/signup', (req, res) => {
     gender: data.gender,
     email: data.email,
     phone: data.phone,
+    verified: isSelfAdmin,
+    verificationMethod: isSelfAdmin ? 'admin' : 'pending_verification',
   };
   memberDirectory.set(newId, dirEntry);
 
@@ -547,6 +593,9 @@ app.post('/api/auth/signup', (req, res) => {
     deathDate: '',
     relationType: data.relationType,
     relatedId: data.relatedId,
+    branchName: data.branchName || '',
+    verified: dirEntry.verified,
+    verificationMethod: dirEntry.verificationMethod,
     avatar,
     online: true,
     updatedAtMs: nowMs,
@@ -559,13 +608,12 @@ app.post('/api/auth/signup', (req, res) => {
   saveFamilyStateRelay();
   broadcastFamilyStateEvent('state_update', { reason: 'signup', memberId: newId });
 
-  const isAdmin = Boolean(data.email && data.email === ADMIN_EMAIL);
   const session = createServerSession({
     memberId: newId,
     authMethod: 'password',
     email: data.email || null,
     phone: data.phone || null,
-    isAdmin,
+    isAdmin: isSelfAdmin,
   });
 
   res.status(201).json({
@@ -577,7 +625,9 @@ app.post('/api/auth/signup', (req, res) => {
     email: dirEntry.email,
     phone: dirEntry.phone,
     authMethod: 'password',
-    isAdmin,
+    isAdmin: isSelfAdmin,
+    verified: dirEntry.verified,
+    verificationMethod: dirEntry.verificationMethod,
     hasPassword: true,
     member: fullMember,
   });
@@ -715,15 +765,10 @@ app.post('/api/auth/change-password', async (req, res) => {
   const existingCred = memberCredentials.get(targetId);
 
   if (!isSelf && !session.isAdmin) {
-    // Allow non-admin only if they know the target user's current password or target user has no password yet
-    if (existingCred) {
-      if (!currentPassword || !verifyPassword(currentPassword, existingCred)) {
-        return res.status(403).json({
-          error: 'FORBIDDEN',
-          message: 'Password lama user tersebut salah atau tidak sesuai.',
-        });
-      }
-    }
+    return res.status(403).json({
+      error: 'FORBIDDEN',
+      message: 'Hanya Super Admin yang dapat mengubah password anggota lain.',
+    });
   } else if (isSelf && existingCred) {
     // Self change: require currentPassword unless verified Google/Phone owner explicitly resets without password
     const verifiedProviderReset = (session.authMethod === 'google' || session.authMethod === 'phone') && !currentPassword;
@@ -803,10 +848,18 @@ app.post('/api/auth/sync-member', async (req, res) => {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
   }
 
-  const { id, name, username, gender, email, phone, isNew } = req.body || {};
+  const { id, name, username, gender, email, phone, isNew, verified } = req.body || {};
   const memberId = String(id || '').trim();
   if (!memberId || !/^[a-zA-Z0-9_-]{1,128}$/.test(memberId)) {
     return res.status(400).json({ error: 'INVALID_ID', message: 'ID anggota tidak valid.' });
+  }
+
+  const existing = memberDirectory.get(memberId);
+  if (!session.isAdmin && (isNew || !existing || session.memberId !== memberId)) {
+    return res.status(403).json({
+      error: 'FORBIDDEN',
+      message: 'Hanya Super Admin yang dapat menambah atau mengubah data anggota lain.',
+    });
   }
 
   const cleanName = String(name || '').trim().slice(0, 100);
@@ -819,20 +872,25 @@ app.post('/api/auth/sync-member', async (req, res) => {
   const cleanEmail = email !== undefined ? normalizeEmail(email) : undefined;
   const cleanPhone = phone !== undefined ? normalizePhone(phone) : undefined;
 
-  const existing = memberDirectory.get(memberId);
+  const fakeCheck = isLikelyFakeAccount({
+    name: cleanName,
+    username: cleanUsername,
+    email: cleanEmail || '',
+    phone: cleanPhone || '',
+  });
+  if (fakeCheck.fake) {
+    return res.status(400).json({ error: 'SUSPECTED_FAKE_ACCOUNT', message: fakeCheck.reason });
+  }
+
   if (existing && !isNew) {
-    if (session.memberId !== memberId && !session.isAdmin) {
-      existing.name = cleanName;
-      if (cleanUsername) existing.username = cleanUsername;
-      if (cleanGender) existing.gender = cleanGender;
-      if (cleanEmail && !existing.email) existing.email = cleanEmail;
-      if (cleanPhone && !existing.phone) existing.phone = cleanPhone;
-    } else {
-      existing.name = cleanName;
-      if (cleanUsername) existing.username = cleanUsername;
-      if (cleanGender) existing.gender = cleanGender;
-      if (cleanEmail !== undefined) existing.email = cleanEmail;
-      if (cleanPhone !== undefined) existing.phone = cleanPhone;
+    existing.name = cleanName;
+    if (cleanUsername) existing.username = cleanUsername;
+    if (cleanGender) existing.gender = cleanGender;
+    if (cleanEmail !== undefined) existing.email = cleanEmail;
+    if (cleanPhone !== undefined) existing.phone = cleanPhone;
+    if (session.isAdmin && typeof verified === 'boolean') {
+      existing.verified = verified;
+      existing.verificationMethod = verified ? 'admin' : 'pending_verification';
     }
   } else {
     memberDirectory.set(memberId, {
@@ -842,6 +900,8 @@ app.post('/api/auth/sync-member', async (req, res) => {
       gender: cleanGender || normalizeGender('', cleanName),
       email: cleanEmail || '',
       phone: cleanPhone || '',
+      verified: session.isAdmin ? (verified !== undefined ? Boolean(verified) : true) : false,
+      verificationMethod: session.isAdmin ? 'admin' : 'pending_verification',
     });
   }
 
@@ -854,13 +914,20 @@ app.post('/api/auth/sync-member', async (req, res) => {
     if (relayIdx !== -1) {
       const prev = familyStateRelay.members[relayIdx];
       const nextGender = normalizeGender(saved.gender, saved.name);
-      if (prev.name !== saved.name || prev.username !== saved.username || prev.gender !== nextGender) {
+      if (
+        prev.name !== saved.name ||
+        prev.username !== saved.username ||
+        prev.gender !== nextGender ||
+        Boolean(prev.verified) !== Boolean(saved.verified)
+      ) {
         const nowMs = Date.now();
         familyStateRelay.members[relayIdx] = {
           ...prev,
           name: saved.name,
           username: saved.username,
           gender: nextGender,
+          verified: Boolean(saved.verified),
+          verificationMethod: saved.verificationMethod || 'admin',
           updatedAtMs: nowMs,
         };
         familyStateRelay.version = (familyStateRelay.version || 0) + 1;
@@ -881,15 +948,124 @@ app.post('/api/auth/sync-member', async (req, res) => {
       hasPassword: memberCredentials.has(saved.id),
       hasEmail: Boolean(saved.email),
       hasPhone: Boolean(saved.phone),
+      verified: Boolean(saved.verified),
+      verificationMethod: saved.verificationMethod || 'admin',
     },
   });
 });
 
-// --- Bulk Sync Member Directory Names/Usernames/Gender from Cloud ---
+// --- Super Admin: Verify or Unverify a Member ---
+app.post('/api/auth/verify-member', async (req, res) => {
+  const session = await authenticateRequest(req);
+  if (!session) return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
+  if (!session.isAdmin) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Hanya Super Admin yang dapat memverifikasi akun.' });
+  }
+  const memberId = String(req.body?.memberId || '').trim();
+  const nextVerified = req.body?.verified !== undefined ? Boolean(req.body.verified) : true;
+  const dir = memberDirectory.get(memberId);
+  if (!dir) {
+    return res.status(404).json({ error: 'MEMBER_NOT_FOUND', message: 'Anggota tidak ditemukan.' });
+  }
+  if (!nextVerified && dir.email === ADMIN_EMAIL) {
+    return res.status(400).json({ error: 'CANNOT_UNVERIFY_ADMIN', message: 'Super Admin tidak dapat dinonaktifkan.' });
+  }
+  dir.verified = nextVerified;
+  dir.verificationMethod = nextVerified ? 'admin' : 'pending_verification';
+  saveAuthStore();
+
+  const nowMs = Date.now();
+  if (Array.isArray(familyStateRelay.members)) {
+    const idx = familyStateRelay.members.findIndex((m) => m && m.id === memberId);
+    if (idx !== -1) {
+      familyStateRelay.members[idx] = {
+        ...familyStateRelay.members[idx],
+        verified: nextVerified,
+        verificationMethod: dir.verificationMethod,
+        updatedAtMs: nowMs,
+      };
+      familyStateRelay.version = (familyStateRelay.version || 0) + 1;
+      familyStateRelay.updatedAt = nowMs;
+      saveFamilyStateRelay();
+      broadcastFamilyStateEvent('state_update', { reason: 'verify_member', memberId });
+    }
+  }
+  res.json({ ok: true, memberId, verified: nextVerified });
+});
+
+// --- Super Admin: Delete a Member Across Auth & Relay ---
+app.post('/api/auth/delete-member', async (req, res) => {
+  const session = await authenticateRequest(req);
+  if (!session) return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
+  if (!session.isAdmin) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Hanya Super Admin yang dapat menghapus anggota.' });
+  }
+  const memberId = String(req.body?.memberId || '').trim();
+  if (!memberId) return res.status(400).json({ error: 'INVALID_ID', message: 'ID anggota tidak valid.' });
+  if (memberId === session.memberId) {
+    return res.status(400).json({ error: 'CANNOT_DELETE_SELF', message: 'Super Admin tidak dapat menghapus akun sendiri.' });
+  }
+  memberDirectory.delete(memberId);
+  memberCredentials.delete(memberId);
+  for (const [uid, linkedId] of firebaseUidLinks.entries()) {
+    if (linkedId === memberId) firebaseUidLinks.delete(uid);
+  }
+  saveAuthStore();
+
+  const nowMs = Date.now();
+  if (!familyStateRelay.deletedIds.members) familyStateRelay.deletedIds.members = {};
+  familyStateRelay.deletedIds.members[memberId] = nowMs;
+  familyStateRelay.members = (familyStateRelay.members || []).filter((m) => m && m.id !== memberId);
+  familyStateRelay.version = (familyStateRelay.version || 0) + 1;
+  familyStateRelay.updatedAt = nowMs;
+  saveFamilyStateRelay();
+  broadcastFamilyStateEvent('state_update', { reason: 'delete_member', memberId });
+  res.json({ ok: true, memberId });
+});
+
+// --- Super Admin: Remove Unverified / Suspected Fake Accounts ---
+app.post('/api/auth/prune-unverified', async (req, res) => {
+  const session = await authenticateRequest(req);
+  if (!session) return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
+  if (!session.isAdmin) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Hanya Super Admin yang dapat membersihkan akun belum terverifikasi.' });
+  }
+  const removedIds = [];
+  const nowMs = Date.now();
+  for (const [id, m] of Array.from(memberDirectory.entries())) {
+    if (id === session.memberId || m.email === ADMIN_EMAIL) continue;
+    const isFake = isLikelyFakeAccount(m).fake;
+    if (!m.verified || isFake) {
+      removedIds.push(id);
+      memberDirectory.delete(id);
+      memberCredentials.delete(id);
+      for (const [uid, linkedId] of firebaseUidLinks.entries()) {
+        if (linkedId === id) firebaseUidLinks.delete(uid);
+      }
+      if (!familyStateRelay.deletedIds.members) familyStateRelay.deletedIds.members = {};
+      familyStateRelay.deletedIds.members[id] = nowMs;
+    }
+  }
+  if (removedIds.length > 0) {
+    const removeSet = new Set(removedIds);
+    familyStateRelay.members = (familyStateRelay.members || []).filter((m) => m && !removeSet.has(m.id));
+    familyStateRelay.version = (familyStateRelay.version || 0) + 1;
+    familyStateRelay.updatedAt = nowMs;
+    saveAuthStore();
+    saveFamilyStateRelay();
+    broadcastFamilyStateEvent('state_update', { reason: 'prune_unverified', removedIds });
+  }
+  res.json({ ok: true, removedCount: removedIds.length, removedIds });
+});
+
+// --- Bulk Sync Member Directory Names/Usernames/Gender from Cloud (Super Admin Only) ---
 app.post('/api/auth/bulk-sync-members', async (req, res) => {
   const session = await authenticateRequest(req);
   if (!session) {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
+  }
+  if (!session.isAdmin) {
+    return res.status(403).json({ error: 'FORBIDDEN', message: 'Hanya Super Admin yang dapat melakukan sinkronisasi massal anggota.' });
   }
   const list = Array.isArray(req.body?.members) ? req.body.members : [];
   let changed = false;
@@ -897,11 +1073,21 @@ app.post('/api/auth/bulk-sync-members', async (req, res) => {
     const id = String(item?.id || '').trim();
     const name = String(item?.name || '').trim().slice(0, 100);
     if (!id || !name || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return;
+    if (isLikelyFakeAccount({ name, username: item?.username || '' }).fake) return;
     const uname = normalizeUsername(item?.username || name) || id.toLowerCase();
     const genderVal = item?.gender ? normalizeGender(item.gender, name) : '';
     const existing = memberDirectory.get(id);
     if (!existing) {
-      memberDirectory.set(id, { id, name, username: uname, gender: genderVal || normalizeGender('', name), email: '', phone: '' });
+      memberDirectory.set(id, {
+        id,
+        name,
+        username: uname,
+        gender: genderVal || normalizeGender('', name),
+        email: '',
+        phone: '',
+        verified: Boolean(item?.verified),
+        verificationMethod: item?.verificationMethod || 'admin',
+      });
       changed = true;
     } else if (existing.name !== name || (!existing.username && uname) || (genderVal && existing.gender !== genderVal)) {
       existing.name = name;
@@ -1024,6 +1210,29 @@ app.post('/api/family-state', async (req, res) => {
   }
 
   const body = req.body || {};
+
+  // Strict Super Admin RBAC checks before mutating any state
+  if (!session.isAdmin) {
+    if (Array.isArray(body.deletions) && body.deletions.some((d) => String(d?.collection || '') === 'members')) {
+      return res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Hanya Super Admin yang dapat menghapus anggota keluarga.',
+      });
+    }
+    if (body.settings && typeof body.settings === 'object') {
+      return res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Hanya Super Admin yang dapat mengubah pengaturan menu aplikasi.',
+      });
+    }
+    if (Array.isArray(body.members) && body.members.some((m) => m && m.id !== session.memberId)) {
+      return res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Hanya Super Admin yang dapat menambah atau mengubah data anggota lain.',
+      });
+    }
+  }
+
   let changed = !familyStateRelay.initialized;
   familyStateRelay.initialized = true;
 
@@ -1040,6 +1249,7 @@ app.post('/api/family-state', async (req, res) => {
       if (familyStateRelay[col].length !== beforeLen) changed = true;
       if (col === 'members') {
         memberDirectory.delete(id);
+        memberCredentials.delete(id);
         saveAuthStore();
       }
       changed = true;
@@ -1048,8 +1258,20 @@ app.post('/api/family-state', async (req, res) => {
 
   FAMILY_COLLECTIONS.forEach((col) => {
     if (!Array.isArray(body[col])) return;
+    let incomingCol = body[col];
+    if (col === 'members' && !session.isAdmin) {
+      // Prevent privilege/verification self-escalation on own profile sync
+      incomingCol = incomingCol.map((m) => {
+        const dir = memberDirectory.get(m.id);
+        return {
+          ...m,
+          verified: dir ? Boolean(dir.verified) : false,
+          verificationMethod: dir ? (dir.verificationMethod || 'pending_verification') : 'pending_verification',
+        };
+      });
+    }
     const delMap = (familyStateRelay.deletedIds && familyStateRelay.deletedIds[col]) || {};
-    const { merged, changed: colChanged } = mergeCollectionItems(familyStateRelay[col], body[col], delMap);
+    const { merged, changed: colChanged } = mergeCollectionItems(familyStateRelay[col], incomingCol, delMap);
     if (colChanged) {
       familyStateRelay[col] = merged;
       changed = true;
@@ -1058,15 +1280,25 @@ app.post('/api/family-state', async (req, res) => {
       let authChanged = false;
       merged.forEach((m) => {
         if (!m || !m.id || !m.name) return;
-        const uname = normalizeUsername(m.username || m.name) || String(m.id).toLowerCase();
+        const explicitUname = m.username ? normalizeUsername(m.username) : '';
+        const uname = explicitUname || normalizeUsername(m.name) || String(m.id).toLowerCase();
         const genderVal = m.gender ? normalizeGender(m.gender, m.name) : '';
         const dir = memberDirectory.get(m.id);
         if (!dir) {
-          memberDirectory.set(m.id, { id: m.id, name: m.name, username: uname, gender: genderVal || normalizeGender('', m.name), email: '', phone: '' });
+          memberDirectory.set(m.id, {
+            id: m.id,
+            name: m.name,
+            username: uname,
+            gender: genderVal || normalizeGender('', m.name),
+            email: '',
+            phone: '',
+            verified: Boolean(m.verified),
+            verificationMethod: m.verificationMethod || 'admin',
+          });
           authChanged = true;
-        } else if (dir.name !== m.name || (uname && dir.username !== uname) || (genderVal && dir.gender !== genderVal)) {
+        } else if (dir.name !== m.name || (explicitUname && dir.username !== explicitUname) || (genderVal && dir.gender !== genderVal)) {
           dir.name = m.name;
-          if (uname) dir.username = uname;
+          if (explicitUname) dir.username = explicitUname;
           if (genderVal) dir.gender = genderVal;
           authChanged = true;
         }

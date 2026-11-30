@@ -7,17 +7,19 @@
 4. Document IDs must match `^[a-zA-Z0-9_-]+$` and be <= 128 chars.
 5. Passwords for per-user login are never stored in Firestore or client storage; they are hashed server-side with per-user salt via `crypto.scryptSync` and verified via `crypto.timingSafeEqual`.
 6. Donation contribution entries (`/family_donation_entries`) must reference an existing `/family_donations/{donationId}` document (`exists()`), enforce minimum amount (`>= 1000`), and are immutable after creation (`update: false`).
+7. Role-Based Access Control (RBAC): only the Super Admin (`opixspy@gmail.com` / `/admins/{uid}`) may add/edit/delete arbitrary `/family_members` records, verify accounts (`verified: true`), or mutate shared `/family_meta` menu visibility settings. Regular users may only update their own owned profile fields without modifying `verified` or `verificationMethod`.
 
 ## Dirty Dozen Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read/write to `/users/uid1`.
 2. Authenticated non-owner read/write to `/users/otherUid` (PII leak attempt).
 3. `list` query on `/users` collection.
 4. Spoofed `ownerUid` on `/family_posts` create (`ownerUid != request.auth.uid`).
-5. Shadow/ghost field injection (`isAdmin: true`) on `/family_members` create or update.
+5. Shadow/ghost field injection (`isAdmin: true`) on `/family_members` create or update, or self-escalation of `verified: true` by a non-admin.
 6. Unverified email account (`email_verified: false`) writing to `/family_posts`.
-7. Mutating `ownerUid` or `createdAt` during `/family_posts` or `/family_members` update.
-8. Client-forged `createdAt` timestamp (not equal to `request.time`).
-9. Oversized string (`name` > 100 chars or `text` > 2000 chars) on `/family_chats`.
-10. Unbounded array (`memberIds` > 100 items on `/family_custom_groups`, `wallets` > 15 items on `/family_donations`).
-11. Invalid `deceasedTitle` (`"Wafat"` instead of `""`, `"Almarhum"`, `"Almarhumah"`) or invalid `gender` (`"Unknown"` instead of `""`, `"Laki-laki"`, `"Perempuan"`) on `/family_members/{id}`.
-12. Orphaned `/family_donation_entries` referencing a non-existent `donationId`, or non-owner deleting another user's `/family_posts` or `/family_donations`.
+7. Mutating `ownerUid` or `createdAt` during `/family_posts` or `/family_members` update, or non-admin editing/deleting another user's `/family_members/{id}`.
+8. Non-admin updating `/family_meta/{docId}` shared menu configuration.
+9. Client-forged `createdAt` timestamp (not equal to `request.time`).
+10. Oversized string (`name` > 100 chars or `text` > 2000 chars) on `/family_chats`.
+11. Unbounded array (`memberIds` > 100 items on `/family_custom_groups`, `wallets` > 15 items on `/family_donations`).
+12. Invalid `deceasedTitle` (`"Wafat"` instead of `""`, `"Almarhum"`, `"Almarhumah"`) or invalid `gender` (`"Unknown"` instead of `""`, `"Laki-laki"`, `"Perempuan"`) on `/family_members/{id}`.
+13. Orphaned `/family_donation_entries` referencing a non-existent `donationId`, or non-owner deleting another user's `/family_posts` or `/family_donations`.

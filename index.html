@@ -76,7 +76,7 @@
             </div>
 
             <!-- Zone 2: Desktop Menu Bar (Otomatis muncul di Desktop >= 1024px) -->
-            <nav id="desktopNavBar" aria-label="Menu Navigasi Desktop" class="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 shrink-0">
+            <nav id="desktopNavBar" aria-label="Menu Navigasi Desktop" class="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 shrink-0 max-w-full overflow-x-auto no-scrollbar">
                 <button id="desktop-tab-feed" type="button" onclick="switchMainTab('feed')" class="desktop-nav-btn whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-extrabold text-indigo-700 bg-white shadow-2xs flex items-center gap-1.5 transition">
                     <i class="fa-solid fa-house text-[11px]"></i>
                     <span>Beranda</span>
@@ -94,11 +94,11 @@
                     <span>Meeting</span>
                     <span id="desktopEventBadgeCount" class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight tabular-nums">2</span>
                 </button>
-                <button type="button" onclick="openUserManagementModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-violet-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                <button id="desktop-tab-user" type="button" onclick="openUserManagementModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-violet-700 hover:bg-white/70 flex items-center gap-1.5 transition">
                     <i class="fa-solid fa-users-gear text-[11px] text-violet-600"></i>
                     <span>User</span>
                 </button>
-                <button type="button" onclick="openSettingsModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-700 hover:bg-white/70 flex items-center gap-1.5 transition">
+                <button id="desktop-tab-settings" type="button" onclick="openSettingsModal()" class="whitespace-nowrap shrink-0 px-2.5 xl:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-indigo-700 hover:bg-white/70 flex items-center gap-1.5 transition">
                     <i class="fa-solid fa-sliders text-[11px] text-slate-600"></i>
                     <span>Setting</span>
                 </button>
@@ -284,6 +284,25 @@
                     <div id="storiesRow" class="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar"></div>
                 </div>
 
+                <!-- Galeri Foto Keluarga (Dashboard) -->
+                <div id="widgetPhotoGalleryCard" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                                <i class="fa-solid fa-images"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <h3 class="font-display font-extrabold text-xs sm:text-sm text-slate-800 truncate">Galeri Foto Keluarga</h3>
+                                <p id="galleryPhotoCountLabel" class="text-[10px] text-slate-500 font-medium">Klik foto untuk memperbesar</p>
+                            </div>
+                        </div>
+                        <button type="button" id="galleryOpenFirstBtn" onclick="openPhotoLightbox(0)" class="hidden text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition">
+                            <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Perbesar
+                        </button>
+                    </div>
+                    <div id="dashboardPhotoGalleryGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2"></div>
+                </div>
+
                 <!-- Kotak Tulis Postingan / Update Foto & Mention @User -->
                 <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/70 space-y-3 relative">
                     <div class="flex items-start gap-3">
@@ -364,11 +383,14 @@
                                     <i class="fa-solid fa-id-card text-[11px]"></i> Daftar Kartu
                                 </button>
                             </div>
-                            <button type="button" onclick="openUserManagementModal(true)" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-xs transition shrink-0 whitespace-nowrap">
+                            <button id="treeHeaderAddMemberBtn" type="button" onclick="openUserManagementModal(true)" class="bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-xs transition shrink-0 whitespace-nowrap">
                                 <i class="fa-solid fa-user-plus mr-1"></i> Tambah
                             </button>
                         </div>
                     </div>
+
+                    <!-- Switcher Pohon Cabang Silsilah (Untuk Keturunan Berbeda / Tidak Satu Turunan) -->
+                    <div id="lineageBranchSwitcherBar" class="hidden mb-3 bg-gradient-to-r from-indigo-50/80 via-violet-50/70 to-emerald-50/60 p-3 rounded-2xl border border-indigo-200/70 space-y-2"></div>
 
                     <!-- Filter Generasi & Relasi Otomatis -->
                     <div class="space-y-2 mb-4 bg-slate-50/90 p-3 rounded-2xl border border-slate-200/80">
@@ -379,20 +401,29 @@
                     <!-- Mode 1: Interactive Hierarchical Family Tree Graph -->
                     <div id="familyTreeGraphWrapper" class="space-y-3">
                         <div id="familyTreeGraphControls" class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-2xl px-3 py-2">
-                            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                                <span id="treeInfographicSummary" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">0 Anggota</span>
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">♂ Laki-laki</span>
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">♀ Perempuan</span>
-                                <span class="inline-flex items-center gap-1 text-slate-500"><span class="w-4 h-0.5 bg-rose-400 inline-block"></span> Pasangan</span>
-                                <span class="inline-flex items-center gap-1 text-slate-500"><span class="w-4 h-0.5 bg-indigo-400 inline-block"></span> Keturunan</span>
+                                <span class="hidden sm:inline-flex items-center gap-1 text-slate-500"><span class="w-4 h-0.5 bg-rose-400 inline-block"></span> Pasangan</span>
+                                <span class="hidden sm:inline-flex items-center gap-1 text-slate-500"><span class="w-4 h-0.5 bg-indigo-400 inline-block"></span> Keturunan</span>
                             </div>
-                            <div class="flex items-center gap-1">
-                                <button type="button" onclick="adjustTreeGraphZoom(-0.15)" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center transition" title="Perkecil Grafik">
-                                    <i class="fa-solid fa-minus text-[10px]"></i>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="groupAllTreeBranches()" class="px-2.5 h-7 rounded-lg bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold flex items-center gap-1 transition" title="Ringkas / Group semua cabang keturunan">
+                                    <i class="fa-solid fa-compress text-[10px]"></i><span>Group Semua</span>
                                 </button>
-                                <button type="button" id="treeGraphZoomLabel" onclick="resetTreeGraphZoom()" class="px-2.5 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-[11px] font-bold transition" title="Reset Zoom 100%">100%</button>
-                                <button type="button" onclick="adjustTreeGraphZoom(0.15)" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center transition" title="Perbesar Grafik">
-                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                <button type="button" onclick="ungroupAllTreeBranches()" class="px-2.5 h-7 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold flex items-center gap-1 transition" title="Buka / Ungroup semua cabang keturunan">
+                                    <i class="fa-solid fa-expand text-[10px]"></i><span>Ungroup Semua</span>
                                 </button>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="adjustTreeGraphZoom(-0.15)" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center transition" title="Perkecil Grafik">
+                                        <i class="fa-solid fa-minus text-[10px]"></i>
+                                    </button>
+                                    <button type="button" id="treeGraphZoomLabel" onclick="resetTreeGraphZoom()" class="px-2.5 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-[11px] font-bold transition" title="Reset Zoom 100%">100%</button>
+                                    <button type="button" onclick="adjustTreeGraphZoom(0.15)" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center transition" title="Perbesar Grafik">
+                                        <i class="fa-solid fa-plus text-[10px]"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -555,12 +586,12 @@
                 <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Meeting</span>
             </button>
 
-            <button onclick="openUserManagementModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-slate-50 transition active:scale-95">
+            <button id="bottom-tab-user" onclick="openUserManagementModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-users-gear text-sm sm:text-base text-violet-600"></i>
                 <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">User</span>
             </button>
 
-            <button onclick="openSettingsModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
+            <button id="bottom-tab-settings" onclick="openSettingsModal()" class="min-h-[46px] min-w-0 flex flex-col items-center justify-center py-1 px-0.5 sm:px-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-slate-50 transition active:scale-95">
                 <i class="fa-solid fa-sliders text-sm sm:text-base text-slate-600"></i>
                 <span class="text-[10px] sm:text-[11px] leading-tight font-bold mt-0.5 whitespace-nowrap">Setting</span>
             </button>
@@ -715,8 +746,17 @@
                         <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2"></i>
                         <input id="manageUserSearchInput" type="text" oninput="filterManageUsersList(this.value)" placeholder="Cari nama, @username, atau kota..." class="bg-transparent text-xs w-full outline-none text-slate-700">
                     </div>
-                    <button type="button" onclick="openCreateUserFormView()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-bold shadow-xs shrink-0 transition">
+                    <button id="openCreateUserBtn" type="button" onclick="openCreateUserFormView()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-bold shadow-xs shrink-0 transition">
                         <i class="fa-solid fa-plus mr-1"></i> Tambah
+                    </button>
+                </div>
+                <div id="userRbacReadonlyBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold shrink-0">
+                    <i class="fa-solid fa-shield-halved mr-1"></i> Hanya Super Admin yang dapat menambah, mengubah, atau menghapus akun anggota lain. Anda hanya dapat mengubah profil Anda sendiri.
+                </div>
+                <div id="adminUserCleanupBar" class="hidden px-3 py-2 rounded-xl bg-indigo-50/80 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <span id="adminVerifyStatsText" class="text-[11px] font-bold text-indigo-800"></span>
+                    <button type="button" onclick="pruneUnverifiedUsers()" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold transition">
+                        <i class="fa-solid fa-broom mr-1"></i>Bersihkan Akun Belum Verifikasi
                     </button>
                 </div>
                 <div class="flex items-center justify-between shrink-0">
@@ -771,7 +811,7 @@
                             <label class="font-bold text-slate-700 block mb-1">Hubungan / Relasi *</label>
                             <select id="manageUserRelationType" onchange="toggleRelatedUserSelect()" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="">-- Pilih Hubungan --</option>
-                                <option value="root">Sesepuh / Kepala Awal (Gen 1)</option>
+                                <option value="root">Sesepuh / Cabang Baru (Tidak Satu Turunan)</option>
                                 <option value="spouse">Suami / Istri dari...</option>
                                 <option value="child">Anak dari...</option>
                                 <option value="older_sibling">Kakak dari...</option>
@@ -783,6 +823,10 @@
                             <label class="font-bold text-slate-700 block mb-1">Pilih User Terkait *</label>
                             <select id="manageUserRelatedId" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500"></select>
                         </div>
+                    </div>
+                    <div id="manageUserBranchNameWrap" class="hidden">
+                        <label class="font-bold text-slate-700 block mb-1">Nama Cabang Silsilah (Tidak Satu Turunan)</label>
+                        <input type="text" id="manageUserBranchName" placeholder="Contoh: Keluarga Besar H. Hasan / Besan Jakarta" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
@@ -912,7 +956,7 @@
                     <div>
                         <label class="font-bold text-slate-700 block mb-1">Tag Relasi Keluarga</label>
                         <select id="editProfileRelationType" onchange="toggleEditProfileRelatedSelect()" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                            <option value="root">Sesepuh / Kepala Awal</option>
+                            <option value="root">Sesepuh / Cabang Baru (Tidak Satu Turunan)</option>
                             <option value="spouse">Suami / Istri dari...</option>
                             <option value="child">Anak dari...</option>
                             <option value="older_sibling">Kakak dari...</option>
@@ -924,6 +968,10 @@
                         <label class="font-bold text-slate-700 block mb-1">Pilih User Terkait</label>
                         <select id="editProfileRelatedId" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500"></select>
                     </div>
+                </div>
+                <div id="editProfileBranchNameWrap" class="hidden">
+                    <label class="font-bold text-slate-700 block mb-1">Nama Cabang Silsilah (Tidak Satu Turunan)</label>
+                    <input type="text" id="editProfileBranchName" placeholder="Contoh: Keluarga Besar..." class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
@@ -998,21 +1046,100 @@
                 <button type="button" onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="space-y-4 text-xs">
-                <div class="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/70 space-y-2.5">
-                    <p class="font-extrabold text-indigo-700 text-[11px] uppercase tracking-wider">Teks Header Aplikasi</p>
-                    <div>
-                        <label class="font-bold text-slate-700 block mb-1">Judul Header Utama</label>
-                        <input type="text" id="settingHeaderTitle" placeholder="KeluargaKita" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="font-bold text-slate-700 block mb-1">Subjudul Header</label>
-                        <input type="text" id="settingHeaderSubtitle" placeholder="Silsilah & Jejaring Keluarga" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
+                <div id="settingsRoleBanner" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                    <i class="fa-solid fa-crown mr-1"></i> Hanya Super Admin yang dapat mengatur visibilitas menu global &amp; judul aplikasi. Anda tetap dapat mengatur notifikasi pribadi di bawah.
                 </div>
 
-                <div>
-                    <label class="font-bold text-slate-700 block mb-1">Judul Pohon Silsilah Keluarga</label>
-                    <input type="text" id="settingFamilyTitle" class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                <div id="settingsAdminGlobalSection" class="space-y-4">
+                    <div class="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/70 space-y-2.5">
+                        <p class="font-extrabold text-indigo-700 text-[11px] uppercase tracking-wider">Teks Header Aplikasi</p>
+                        <div>
+                            <label class="font-bold text-slate-700 block mb-1">Judul Header Utama</label>
+                            <input type="text" id="settingHeaderTitle" placeholder="KeluargaKita" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="font-bold text-slate-700 block mb-1">Subjudul Header</label>
+                            <input type="text" id="settingHeaderSubtitle" placeholder="Silsilah & Jejaring Keluarga" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Judul Pohon Silsilah Keluarga</label>
+                        <input type="text" id="settingFamilyTitle" class="w-full bg-slate-100 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="bg-violet-50/60 p-3.5 rounded-2xl border border-violet-200/70 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="font-extrabold text-violet-800 text-[11px] uppercase tracking-wider"><i class="fa-solid fa-crown mr-1"></i>Kontrol Super Admin: Menu Utama</p>
+                            <button type="button" id="showAllMenusBtn" onclick="resetAllMenusVisible()" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-bold transition">
+                                Tampilkan Semua Menu
+                            </button>
+                        </div>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu Beranda (Feed &amp; Foto)</span>
+                            <input type="checkbox" id="settingShowFeed" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu Silsilah (Infografis &amp; Cabang)</span>
+                            <input type="checkbox" id="settingShowTree" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu Donasi Keluarga</span>
+                            <input type="checkbox" id="settingShowDonations" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu Agenda &amp; Meeting</span>
+                            <input type="checkbox" id="settingShowEvents" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu User / Anggota</span>
+                            <input type="checkbox" id="settingShowUserMenu" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-700">Menu Setting (untuk User Non-Admin)</span>
+                            <input type="checkbox" id="settingShowSettingsMenu" class="w-4 h-4 accent-violet-600 rounded">
+                        </label>
+                    </div>
+
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                        <p class="font-extrabold text-slate-700 text-[11px] uppercase tracking-wider">Tampilkan / Sembunyikan Modul Halaman</p>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Galeri Foto Keluarga (Dashboard)</span>
+                            <input type="checkbox" id="settingShowGallery" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Tombol Info Blast di Header</span>
+                            <input type="checkbox" id="settingShowBlast" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Status Keluarga (Ala WA)</span>
+                            <input type="checkbox" id="settingShowStories" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Widget Ringkasan Silsilah Kiri</span>
+                            <input type="checkbox" id="settingShowInfografis" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Panel Direct Message &amp; Grup</span>
+                            <input type="checkbox" id="settingShowChat" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                    </div>
+
+                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                        <p class="font-extrabold text-slate-700 text-[11px] uppercase tracking-wider">Detail Isian Kartu Anggota</p>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Tampilkan Domisili Kota</span>
+                            <input type="checkbox" id="settingShowCity" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Tampilkan Tanggal Lahir</span>
+                            <input type="checkbox" id="settingShowBirthDate" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-semibold text-slate-600">Tampilkan Tag Relasi Keluarga</span>
+                            <input type="checkbox" id="settingShowParent" class="w-4 h-4 accent-indigo-600 rounded">
+                        </label>
+                    </div>
                 </div>
 
                 <div class="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/70 space-y-2.5">
@@ -1031,51 +1158,45 @@
                         <input type="checkbox" id="settingMuteNotif" class="w-4 h-4 accent-rose-600 rounded">
                     </label>
                 </div>
-
-                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-                    <p class="font-extrabold text-slate-700 text-[11px] uppercase tracking-wider">Tampilkan / Sembunyikan Modul Menu</p>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Tombol Info Blast di Header</span>
-                        <input type="checkbox" id="settingShowBlast" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Status Keluarga (Ala WA)</span>
-                        <input type="checkbox" id="settingShowStories" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Silsilah Keluarga &amp; Sebaran Kota</span>
-                        <input type="checkbox" id="settingShowInfografis" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Menu Agenda &amp; Meeting</span>
-                        <input type="checkbox" id="settingShowEvents" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Panel Direct Message &amp; Grup</span>
-                        <input type="checkbox" id="settingShowChat" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                </div>
-
-                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-                    <p class="font-extrabold text-slate-700 text-[11px] uppercase tracking-wider">Detail Isian Kartu Anggota</p>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Tampilkan Domisili Kota</span>
-                        <input type="checkbox" id="settingShowCity" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Tampilkan Tanggal Lahir</span>
-                        <input type="checkbox" id="settingShowBirthDate" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                    <label class="flex items-center justify-between cursor-pointer">
-                        <span class="font-semibold text-slate-600">Tampilkan Tag Relasi Keluarga</span>
-                        <input type="checkbox" id="settingShowParent" class="w-4 h-4 accent-indigo-600 rounded">
-                    </label>
-                </div>
             </div>
             <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeModal('settingsModal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Batal</button>
                 <button type="button" onclick="saveAppSettings()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-xs">Simpan Pengaturan</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal 6A: Lightbox / Zoom Galeri Foto Keluarga -->
+    <div id="photoLightboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col text-white">
+        <div class="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
+            <div class="min-w-0">
+                <h3 id="lightboxAuthorLabel" class="font-display font-bold text-sm truncate">Foto Keluarga</h3>
+                <p id="lightboxMetaLabel" class="text-[11px] text-white/70 truncate"></p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="adjustLightboxZoom(-0.25)" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs transition" title="Perkecil">
+                    <i class="fa-solid fa-magnifying-glass-minus"></i>
+                </button>
+                <button type="button" id="lightboxZoomLabel" onclick="resetLightboxZoom()" class="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold transition" title="Reset Zoom">100%</button>
+                <button type="button" onclick="adjustLightboxZoom(0.25)" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs transition" title="Perbesar">
+                    <i class="fa-solid fa-magnifying-glass-plus"></i>
+                </button>
+                <button type="button" onclick="closePhotoLightbox()" class="w-8 h-8 rounded-full bg-rose-500/80 hover:bg-rose-600 flex items-center justify-center text-xs transition ml-1" title="Tutup">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+        <div id="lightboxStage" onclick="if (event.target === this) closePhotoLightbox()" class="flex-1 min-h-0 relative overflow-auto flex items-center justify-center p-4">
+            <button type="button" id="lightboxPrevBtn" onclick="stepPhotoLightbox(-1)" class="fixed left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/20 flex items-center justify-center text-white transition">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <img id="lightboxPreviewImg" src="" alt="Foto Keluarga" onclick="adjustLightboxZoom(0.25)" class="max-h-[75vh] max-w-[92vw] rounded-2xl shadow-2xl object-contain transition-transform duration-150 cursor-zoom-in select-none">
+            <button type="button" id="lightboxNextBtn" onclick="stepPhotoLightbox(1)" class="fixed right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/20 flex items-center justify-center text-white transition">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </div>
+        <div class="px-4 py-3 bg-black/60 border-t border-white/10 text-center shrink-0">
+            <p id="lightboxCaptionText" class="text-xs text-white/90 max-w-2xl mx-auto line-clamp-2"></p>
         </div>
     </div>
 
@@ -1556,88 +1677,76 @@
                 </p>
             </div>
 
-            <!-- Panel 2: Daftar User Baru (User Biasa / Email / No. HP + Gender) -->
+            <!-- Panel 2: Daftar User Baru (Simpel: Cukup Username / Email / No. HP + Password) -->
             <div id="authPanel-signup" class="hidden space-y-3 text-xs">
-                <form onsubmit="submitSignupForm(event)" class="space-y-2.5">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div class="sm:col-span-2">
-                            <label class="font-bold text-slate-700 block mb-1">Nama Lengkap *</label>
-                            <input type="text" id="signupNameInput" placeholder="Contoh: Sari Wulandari" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Gender *</label>
-                            <select id="signupGenderInput" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                                <option value="Laki-laki">♂ Laki-laki</option>
-                                <option value="Perempuan">♀ Perempuan</option>
-                            </select>
-                        </div>
+                <form onsubmit="submitSignupForm(event)" class="space-y-3">
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Username / Email / No. HP *</label>
+                        <input type="text" id="signupIdentifierInput" placeholder="Contoh: sari, sari@gmail.com, atau 0812..." autocomplete="username" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
                     </div>
 
                     <div>
-                        <label class="font-bold text-slate-700 block mb-1">Username (User Biasa) <span class="font-normal text-slate-400">• opsional jika isi Email/HP</span></label>
-                        <input type="text" id="signupUsernameInput" placeholder="Contoh: sari_wulandari" autocomplete="username" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Email (Opsional)</label>
-                            <input type="email" id="signupEmailInput" placeholder="sari@gmail.com" autocomplete="email" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">No. HP (Opsional)</label>
-                            <input type="tel" id="signupPhoneInput" placeholder="081234567890" autocomplete="tel" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                        <label class="font-bold text-slate-700 block mb-1">Password *</label>
+                        <div class="relative">
+                            <input type="password" id="signupPasswordInput" placeholder="Minimal 6 karakter" autocomplete="new-password" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 pr-10 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onclick="toggleInputPasswordVisibility('signupPasswordInput', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><i class="fa-regular fa-eye"></i></button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Kota Domisili</label>
-                            <input type="text" id="signupCityInput" placeholder="Bandung / Jakarta" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Relasi di Silsilah</label>
-                            <select id="signupRelationTypeInput" onchange="toggleSignupRelatedSelect()" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                                <option value="child">Anak dari...</option>
-                                <option value="spouse">Suami / Istri dari...</option>
-                                <option value="older_sibling">Kakak dari...</option>
-                                <option value="younger_sibling">Adik dari...</option>
-                                <option value="root">Sesepuh / Cabang Baru</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="signupRelatedWrap">
-                        <label class="font-bold text-slate-700 block mb-1">Terhubung dengan Anggota</label>
-                        <select id="signupRelatedIdInput" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500"></select>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Password *</label>
-                            <div class="relative">
-                                <input type="password" id="signupPasswordInput" placeholder="Min. 6 karakter" autocomplete="new-password" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 pr-8 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                                <button type="button" onclick="toggleInputPasswordVisibility('signupPasswordInput', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><i class="fa-regular fa-eye"></i></button>
+                    <details id="signupOptionalDetails" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5">
+                        <summary class="cursor-pointer font-bold text-[11px] text-slate-600 hover:text-indigo-700 select-none">
+                            <i class="fa-solid fa-sliders mr-1 text-indigo-500"></i> Detail Profil &amp; Cabang Silsilah (Opsional)
+                        </summary>
+                        <div class="space-y-2.5 pt-2.5 mt-2 border-t border-slate-200/70">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="font-bold text-slate-700 block mb-1">Nama Tampilan</label>
+                                    <input type="text" id="signupNameInput" placeholder="Otomatis jika dikosongkan" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="font-bold text-slate-700 block mb-1">Gender</label>
+                                    <select id="signupGenderInput" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <option value="Laki-laki">♂ Laki-laki</option>
+                                        <option value="Perempuan">♀ Perempuan</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="font-bold text-slate-700 block mb-1">Relasi di Silsilah</label>
+                                    <select id="signupRelationTypeInput" onchange="toggleSignupRelatedSelect()" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <option value="child">Anak dari...</option>
+                                        <option value="spouse">Suami / Istri dari...</option>
+                                        <option value="older_sibling">Kakak dari...</option>
+                                        <option value="younger_sibling">Adik dari...</option>
+                                        <option value="root">Cabang Baru (Tidak Satu Turunan)</option>
+                                    </select>
+                                </div>
+                                <div id="signupRelatedWrap">
+                                    <label class="font-bold text-slate-700 block mb-1">Terhubung dengan</label>
+                                    <select id="signupRelatedIdInput" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                                </div>
+                            </div>
+                            <div id="signupBranchWrap" class="hidden">
+                                <label class="font-bold text-slate-700 block mb-1">Nama Cabang Silsilah Baru</label>
+                                <input type="text" id="signupBranchNameInput" placeholder="Contoh: Keluarga Besar Hasan" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                         </div>
-                        <div>
-                            <label class="font-bold text-slate-700 block mb-1">Ulangi Password *</label>
-                            <input type="password" id="signupConfirmPasswordInput" placeholder="Ulangi password" autocomplete="new-password" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                    </div>
+                    </details>
 
                     <button type="submit" id="signupSubmitBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold shadow-xs transition">
-                        Daftar &amp; Masuk Sekarang
+                        Daftar &amp; Masuk
                     </button>
                 </form>
 
                 <div class="grid grid-cols-2 gap-2 pt-1">
                     <button type="button" onclick="loginWithGoogle()" class="py-2 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold flex items-center justify-center gap-1.5 transition">
                         <i class="fa-brands fa-google text-rose-500"></i>
-                        <span>Daftar via Google</span>
+                        <span>Google</span>
                     </button>
                     <button type="button" onclick="switchAuthTab('phone')" class="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold flex items-center justify-center gap-1.5 transition">
                         <i class="fa-solid fa-mobile-screen-button"></i>
-                        <span>Daftar via OTP HP</span>
+                        <span>OTP HP</span>
                     </button>
                 </div>
             </div>
@@ -1757,6 +1866,10 @@
             getAuth,
             GoogleAuthProvider,
             signInWithPopup,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            sendEmailVerification,
+            updateProfile,
             RecaptchaVerifier,
             signInWithPhoneNumber,
             signOut,
@@ -1779,8 +1892,11 @@
             getGenderMeta,
             computeFamilyGenerations,
             buildUserSidebarSilsilah,
-            buildFamilyGraphLayout
-        } from "/family-graph.js";
+            buildFamilyGraphLayout,
+            extractLineageBranches,
+            validateSignupInput,
+            isLikelyFakeAccount
+        } from "./family-graph.js";
 
         // --- 1. KONFIGURASI CLOUD MULTI-DEVICE, AUTH & DATA AWAL ---
         const OperationType = {
@@ -1791,6 +1907,18 @@
             GET: 'get',
             WRITE: 'write'
         };
+
+        const FALLBACK_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBEdbd2nDrozoG6SyOGtyBXwUOS9mZD5VY",
+            authDomain: "focal-sanctuary-mf900.firebaseapp.com",
+            projectId: "focal-sanctuary-mf900",
+            storageBucket: "focal-sanctuary-mf900.firebasestorage.app",
+            messagingSenderId: "949931528779",
+            appId: "1:949931528779:web:f5b7eed9c4513712b5b73ce",
+            firestoreDatabaseId: "ai-studio-silsilah-19914ef9-981c-47a7-b5bf-3d15f6614d50"
+        };
+        const SUPER_ADMIN_EMAIL = 'opixspy@gmail.com';
+        let isBackendApiAvailable = true;
 
         let firebaseConfig = null;
         let app = null;
@@ -1814,6 +1942,23 @@
             email: '',
             phone: ''
         };
+
+        async function safeJsonFetch(url, options = {}) {
+            try {
+                const resp = await fetch(url, options);
+                const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+                if (!ct.includes('application/json')) {
+                    if (resp.status === 404 || resp.status === 405 || ct.includes('text/html')) {
+                        isBackendApiAvailable = false;
+                        return { ok: false, staticHost: true, status: resp.status, data: null };
+                    }
+                }
+                const data = ct.includes('application/json') ? await resp.json().catch(() => null) : null;
+                return { ok: resp.ok, staticHost: false, status: resp.status, data };
+            } catch (err) {
+                return { ok: false, staticHost: false, status: 0, error: err, data: null };
+            }
+        }
 
         let lastPermissionToastAt = 0;
         function handleFirestoreError(error, operationType, path) {
@@ -2081,10 +2226,16 @@
             familyTitle: 'Pohon Silsilah Keluarga Besar Wijaya',
             soundNotifEnabled: true,
             notifMuted: false,
+            showFeed: true,
+            showTree: true,
+            showDonations: true,
+            showEvents: true,
+            showUserMenu: true,
+            showSettingsMenu: true,
+            showGallery: true,
             showBlast: true,
             showStories: true,
             showInfografis: true,
-            showEvents: true,
             showChat: true,
             showCity: true,
             showBirthDate: true,
@@ -2112,9 +2263,15 @@
         let currentUser = familyMembers[2];
         let currentTreeFilter = 'all';
         let currentBranchFilter = 'all';
+        let selectedLineageRootId = 'all';
+        let collapsedUnitIds = new Set();
+        let lastCollapsibleUnitIds = [];
         let currentTreeViewMode = 'graph';
         let treeGraphZoom = 1;
         let selectedTreeNodeId = null;
+        let galleryPhotosCache = [];
+        let lightboxCurrentIndex = 0;
+        let lightboxZoom = 1;
         let donationStatusFilter = 'all';
         let manageUserSearchQuery = '';
         let activeChatChannel = { type: 'group', id: 'group', name: 'Grup Keluarga Besar' };
@@ -2241,7 +2398,8 @@
         function buildMemberFirestorePayload(m, existingOwnerUid = null, existingCreatedAt = null) {
             const isDec = Boolean(m.isDeceased);
             const resolvedGender = normalizeGender(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`);
-            return {
+            const relType = ['root', 'spouse', 'child', 'older_sibling', 'younger_sibling', 'parent'].includes(m.relationType) ? m.relationType : 'root';
+            const payload = {
                 id: String(m.id),
                 ownerUid: existingOwnerUid || authUser.uid,
                 visibility: 'family',
@@ -2255,14 +2413,20 @@
                 isDeceased: isDec,
                 deceasedTitle: isDec ? (m.deceasedTitle === 'Almarhumah' ? 'Almarhumah' : 'Almarhum') : '',
                 deathDate: isDec ? String(m.deathDate || '').slice(0, 20) : '',
-                relationType: ['root', 'spouse', 'child', 'older_sibling', 'younger_sibling', 'parent'].includes(m.relationType) ? m.relationType : 'root',
+                relationType: relType,
                 relatedId: m.relatedId ? String(m.relatedId).slice(0, 128) : null,
+                branchName: relType === 'root' ? String(m.branchName || '').slice(0, 80) : '',
                 avatar: String(m.avatar || '').slice(0, 500000),
                 online: isDec ? false : Boolean(m.online),
                 updatedAtMs: typeof m.updatedAtMs === 'number' ? m.updatedAtMs : Date.now(),
                 createdAt: existingCreatedAt || serverTimestamp(),
                 updatedAt: serverTimestamp()
             };
+            if (authSessionState.isAdmin && m.verified !== undefined) {
+                payload.verified = Boolean(m.verified);
+                payload.verificationMethod = String(m.verificationMethod || 'admin').slice(0, 32);
+            }
+            return payload;
         }
 
         function buildPostFirestorePayload(p, existingOwnerUid = null, existingCreatedAt = null) {
@@ -2366,14 +2530,20 @@
                 familyTitle: String(settingsObj.familyTitle || 'Pohon Silsilah Keluarga Besar Wijaya').slice(0, 120),
                 soundNotifEnabled: settingsObj.soundNotifEnabled !== false,
                 notifMuted: Boolean(settingsObj.notifMuted),
-                showBlast: Boolean(settingsObj.showBlast),
-                showStories: Boolean(settingsObj.showStories),
-                showInfografis: Boolean(settingsObj.showInfografis),
-                showEvents: Boolean(settingsObj.showEvents),
-                showChat: Boolean(settingsObj.showChat),
-                showCity: Boolean(settingsObj.showCity),
-                showBirthDate: Boolean(settingsObj.showBirthDate),
-                showParent: Boolean(settingsObj.showParent),
+                showFeed: settingsObj.showFeed !== false,
+                showTree: settingsObj.showTree !== false,
+                showDonations: settingsObj.showDonations !== false,
+                showEvents: settingsObj.showEvents !== false,
+                showUserMenu: settingsObj.showUserMenu !== false,
+                showSettingsMenu: settingsObj.showSettingsMenu !== false,
+                showGallery: settingsObj.showGallery !== false,
+                showBlast: settingsObj.showBlast !== false,
+                showStories: settingsObj.showStories !== false,
+                showInfografis: settingsObj.showInfografis !== false,
+                showChat: settingsObj.showChat !== false,
+                showCity: settingsObj.showCity !== false,
+                showBirthDate: settingsObj.showBirthDate !== false,
+                showParent: settingsObj.showParent !== false,
                 updatedAt: serverTimestamp()
             };
         }
@@ -2489,75 +2659,72 @@
         }
 
         async function fetchAuthDirectory() {
-            try {
-                const resp = await fetch('/api/auth/directory');
-                if (!resp.ok) return;
-                const data = await resp.json();
-                const map = {};
-                (data.members || []).forEach((item) => {
-                    map[item.id] = item;
-                    const localM = familyMembers.find((m) => m.id === item.id);
-                    if (localM) {
-                        if (item.username && !localM.username) localM.username = item.username;
-                        if (item.gender && !localM.gender) localM.gender = normalizeGender(item.gender, localM.name);
-                    }
-                });
-                authDirectoryMap = map;
-                populateAuthModalMemberSelects(null, true);
-                renderManageUsersList();
-            } catch (err) {
-                console.warn('Auth directory fetch skipped:', err.message);
-            }
+            if (!isBackendApiAvailable) return;
+            const res = await safeJsonFetch('/api/auth/directory');
+            if (!res.ok || !res.data) return;
+            const map = {};
+            (res.data.members || []).forEach((item) => {
+                map[item.id] = item;
+                const localM = familyMembers.find((m) => m.id === item.id);
+                if (localM) {
+                    if (item.username && !localM.username) localM.username = item.username;
+                    if (item.gender && !localM.gender) localM.gender = normalizeGender(item.gender, localM.name);
+                    if (typeof item.verified === 'boolean') localM.verified = item.verified;
+                    if (item.verificationMethod) localM.verificationMethod = item.verificationMethod;
+                }
+            });
+            authDirectoryMap = map;
+            populateAuthModalMemberSelects(null, true);
+            renderManageUsersList();
         }
 
         async function syncMemberWithServer(memberObj, extra = {}) {
+            if (!isBackendApiAvailable) return;
             const token = await getBearerAuthToken();
             if (!token) return;
-            try {
-                const resp = await fetch('/api/auth/sync-member', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        id: memberObj.id,
-                        name: memberObj.name,
-                        username: memberObj.username,
-                        gender: normalizeGender(memberObj.gender, `${memberObj.deceasedTitle || ''} ${memberObj.role || ''} ${memberObj.name || ''}`),
-                        email: extra.email,
-                        phone: extra.phone,
-                        isNew: Boolean(extra.isNew)
-                    })
-                });
-                if (resp.ok) {
-                    await fetchAuthDirectory();
-                }
-            } catch (err) {
-                console.warn('Sync member error:', err.message);
+            const res = await safeJsonFetch('/api/auth/sync-member', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    id: memberObj.id,
+                    name: memberObj.name,
+                    username: memberObj.username,
+                    gender: normalizeGender(memberObj.gender, `${memberObj.deceasedTitle || ''} ${memberObj.role || ''} ${memberObj.name || ''}`),
+                    email: extra.email,
+                    phone: extra.phone,
+                    isNew: Boolean(extra.isNew),
+                    verified: typeof extra.verified === 'boolean' ? extra.verified : undefined
+                })
+            });
+            if (res.ok) {
+                await fetchAuthDirectory();
             }
         }
 
         async function syncMembersDirectoryBulk(membersList) {
+            if (!isBackendApiAvailable || !authSessionState.isAdmin) return;
             const token = await getBearerAuthToken();
             if (!token || !Array.isArray(membersList) || !membersList.length) return;
-            try {
-                await fetch('/api/auth/bulk-sync-members', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        members: membersList.map((m) => ({
-                            id: m.id,
-                            name: m.name,
-                            username: m.username,
-                            gender: normalizeGender(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`)
-                        }))
-                    })
-                });
-            } catch (e) {}
+            await safeJsonFetch('/api/auth/bulk-sync-members', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    members: membersList.map((m) => ({
+                        id: m.id,
+                        name: m.name,
+                        username: m.username,
+                        gender: normalizeGender(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`),
+                        verified: m.verified,
+                        verificationMethod: m.verificationMethod
+                    }))
+                })
+            });
         }
 
         function getLiveMemberById(memberId) {
@@ -2597,56 +2764,56 @@
         }
 
         async function pushFamilyStateToServer(partialPayload = {}) {
+            if (!isBackendApiAvailable) return;
             const token = await getBearerAuthToken();
             if (!token) return;
-            try {
-                const resp = await fetch('/api/family-state', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify(partialPayload)
-                });
-                if (resp.ok) {
-                    const data = await resp.json();
-                    if (typeof data.version === 'number') {
-                        if (relayStateVersion > 0 && data.version > relayStateVersion + 1) {
-                            relayStateVersion = data.version;
-                            pullFamilyStateFromServer(true);
-                        } else {
-                            relayStateVersion = Math.max(relayStateVersion, data.version);
-                        }
+            const res = await safeJsonFetch('/api/family-state', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify(partialPayload)
+            });
+            if (res.ok && res.data) {
+                const data = res.data;
+                if (typeof data.version === 'number') {
+                    if (relayStateVersion > 0 && data.version > relayStateVersion + 1) {
+                        relayStateVersion = data.version;
+                        pullFamilyStateFromServer(true);
+                    } else {
+                        relayStateVersion = Math.max(relayStateVersion, data.version);
                     }
                 }
-            } catch (err) {
-                console.warn('Multi-device relay push error:', err.message);
             }
         }
 
         async function pullFamilyStateFromServer(initialForce = false) {
+            if (!isBackendApiAvailable) return;
             const token = await getBearerAuthToken();
             if (!token) return;
             try {
                 const qs = initialForce ? '' : `?sinceVersion=${relayStateVersion}`;
-                const resp = await fetch(`/api/family-state${qs}`, {
+                const res = await safeJsonFetch(`/api/family-state${qs}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
-                if (!resp.ok) return;
-                const data = await resp.json();
+                if (!res.ok || !res.data) return;
+                const data = res.data;
                 if (!data.initialized) {
-                    await pushFamilyStateToServer({
-                        members: familyMembers,
-                        posts,
-                        chats: chatHistory,
-                        events: familyEvents,
-                        statuses: familyStatuses,
-                        customGroups,
-                        donations: familyDonations,
-                        donationEntries: familyDonationEntries,
-                        settings: appSettings,
-                        settingsUpdatedAtMs: Date.now()
-                    });
+                    if (authSessionState.isAdmin) {
+                        await pushFamilyStateToServer({
+                            members: familyMembers,
+                            posts,
+                            chats: chatHistory,
+                            events: familyEvents,
+                            statuses: familyStatuses,
+                            customGroups,
+                            donations: familyDonations,
+                            donationEntries: familyDonationEntries,
+                            settings: appSettings,
+                            settingsUpdatedAtMs: Date.now()
+                        });
+                    }
                     return;
                 }
                 if (data.unchanged) return;
@@ -2713,7 +2880,7 @@
         }
 
         async function connectRelaySSEStream() {
-            if (!authSessionState.authenticated) return;
+            if (!isBackendApiAvailable || !authSessionState.authenticated) return;
             const token = await getBearerAuthToken();
             if (!token || typeof EventSource === 'undefined') return;
             if (relayEventSource) {
@@ -2802,20 +2969,22 @@
         }
 
         async function initCloudSync() {
-            await fetchAuthDirectory();
+            const failsafeTimer = setTimeout(() => {
+                if (isCheckingInitialSession) {
+                    isCheckingInitialSession = false;
+                    updateAuthGateUI();
+                }
+            }, 3000);
+
             try {
-                const res = await fetch('/api/firebase-config');
-                if (!res.ok) {
-                    isCheckingInitialSession = false;
-                    renderAllUI();
-                    return;
+                const cfgRes = await safeJsonFetch('/api/firebase-config');
+                if (isBackendApiAvailable) {
+                    await fetchAuthDirectory();
                 }
-                const cfg = await res.json();
-                if (!cfg || !cfg.apiKey || !cfg.projectId) {
-                    isCheckingInitialSession = false;
-                    renderAllUI();
-                    return;
-                }
+                const cfg = (cfgRes.ok && cfgRes.data?.apiKey && cfgRes.data?.projectId)
+                    ? cfgRes.data
+                    : FALLBACK_FIREBASE_CONFIG;
+
                 firebaseConfig = cfg;
                 app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
@@ -2823,23 +2992,27 @@
                     ? getFirestore(app, cfg.firestoreDatabaseId)
                     : getFirestore(app);
 
-                await testConnection();
+                testConnection();
 
                 onAuthStateChanged(auth, async (user) => {
+                    clearTimeout(failsafeTimer);
                     isCheckingInitialSession = false;
                     if (isVerifiedFirebaseUser(user)) {
                         authUser = user;
                         isCloudReady = true;
-                        try {
+                        let syncedViaServer = false;
+
+                        if (isBackendApiAvailable) {
                             const idToken = await user.getIdToken();
                             const preferred = document.getElementById('loginSelectedMemberId')?.value || '';
-                            const resp = await fetch('/api/auth/firebase-session', {
+                            const sessRes = await safeJsonFetch('/api/auth/firebase-session', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ idToken, preferredMemberId: preferred })
                             });
-                            if (resp.ok) {
-                                const sess = await resp.json();
+                            if (sessRes.ok && sessRes.data) {
+                                const sess = sessRes.data;
+                                syncedViaServer = true;
                                 serverAuthToken = sess.token;
                                 authSessionState = {
                                     authenticated: true,
@@ -2866,6 +3039,8 @@
                                         deathDate: '',
                                         relationType: 'child',
                                         relatedId: familyMembers[0]?.id || null,
+                                        verified: true,
+                                        verificationMethod: user.phoneNumber ? 'phone' : 'google',
                                         avatar: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(sess.name || 'User')}&backgroundColor=${fallbackGender === 'Perempuan' ? 'ffd5dc' : 'b6e3f4'}`,
                                         online: true
                                     };
@@ -2881,15 +3056,69 @@
                                 await pushFamilyStateToServer({ members: [matched] });
                                 startRelayPolling();
                             }
-                        } catch (syncErr) {
-                            console.warn('Auto-login session sync warning:', syncErr.message);
+                        }
+
+                        if (!syncedViaServer) {
+                            // Pure Firebase Auth + Firestore mode (e.g., GitHub Pages static hosting)
+                            const cleanEmail = String(user.email || '').trim().toLowerCase();
+                            const cleanPhone = user.phoneNumber || '';
+                            const isSuperAdmin = Boolean(user.emailVerified && cleanEmail === SUPER_ADMIN_EMAIL);
+                            const preferred = document.getElementById('loginSelectedMemberId')?.value || '';
+                            let matched = (isSuperAdmin ? familyMembers.find((m) => m.id === 'm3') : null)
+                                || (preferred ? familyMembers.find((m) => m.id === preferred) : null)
+                                || familyMembers.find((m) =>
+                                    (cleanEmail && m.email && m.email.toLowerCase() === cleanEmail) ||
+                                    (cleanPhone && m.phone && m.phone === cleanPhone) ||
+                                    m.ownerUid === user.uid
+                                );
+                            if (!matched) {
+                                const newId = 'fb_' + user.uid.slice(0, 12);
+                                const dispName = user.displayName || (cleanEmail ? cleanEmail.split('@')[0] : `Anggota ${cleanPhone.slice(-4)}`);
+                                const g = normalizeGender('', dispName);
+                                matched = {
+                                    id: newId,
+                                    ownerUid: user.uid,
+                                    name: dispName,
+                                    username: normalizeUsernameClient(dispName) || newId,
+                                    gender: g,
+                                    gen: 2,
+                                    role: 'Anggota Keluarga',
+                                    city: 'Indonesia',
+                                    birthDate: '',
+                                    isDeceased: false,
+                                    deceasedTitle: '',
+                                    deathDate: '',
+                                    relationType: 'child',
+                                    relatedId: familyMembers[0]?.id || null,
+                                    verified: true,
+                                    verificationMethod: cleanPhone ? 'phone' : 'google',
+                                    avatar: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(dispName)}&backgroundColor=${g === 'Perempuan' ? 'ffd5dc' : 'b6e3f4'}`,
+                                    online: true,
+                                    updatedAtMs: Date.now()
+                                };
+                                familyMembers.push(matched);
+                                recomputeGenerationsUnlimited();
+                            } else {
+                                matched.online = !matched.isDeceased;
+                                matched.updatedAtMs = Date.now();
+                            }
+                            authSessionState = {
+                                authenticated: true,
+                                memberId: matched.id,
+                                authMethod: cleanPhone ? 'phone' : 'google',
+                                isAdmin: isSuperAdmin,
+                                email: user.email || '',
+                                phone: cleanPhone
+                            };
+                            currentUser = matched;
+                            await savePrivateUserProfileDoc(user, matched.id, cleanPhone ? 'phone' : 'google');
                         }
 
                         setupRealtimeListeners();
                         closeModal('authLoginModal');
                         renderAllUI();
-                        const viaLabel = user.phoneNumber ? 'OTP HP' : 'Google Auto-Login';
-                        showToast(`Masuk otomatis (${viaLabel}) sebagai ${currentUser.name}`, { force: true });
+                        const viaLabel = user.phoneNumber ? 'OTP HP' : (authSessionState.isAdmin ? 'Super Admin Google' : 'Google / Cloud');
+                        showToast(`Masuk (${viaLabel}) sebagai ${currentUser.name}`, { force: true });
                     } else {
                         authUser = null;
                         isCloudReady = false;
@@ -2901,6 +3130,7 @@
                     }
                 });
             } catch (error) {
+                clearTimeout(failsafeTimer);
                 isCheckingInitialSession = false;
                 console.error('Gagal menghubungkan sinkronisasi:', error);
                 renderAllUI();
@@ -2922,13 +3152,15 @@
             const membersCol = collection(db, 'family_members');
             activeUnsubscribers.push(onSnapshot(membersCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const m of defaultMembers) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_members', m.id),
-                            buildMemberFirestorePayload(m),
-                            `family_members/${m.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const m of defaultMembers) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_members', m.id),
+                                buildMemberFirestorePayload(m),
+                                `family_members/${m.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
                 } else {
                     const loaded = [];
@@ -2948,14 +3180,17 @@
                     const foundActive = familyMembers.find((m) => m.id === activeTargetId);
                     currentUser = foundActive || familyMembers[0];
 
-                    syncMembersDirectoryBulk(familyMembers);
-                    pushFamilyStateToServer({ members: familyMembers });
+                    if (authSessionState.isAdmin && isBackendApiAvailable) {
+                        syncMembersDirectoryBulk(familyMembers);
+                        pushFamilyStateToServer({ members: familyMembers });
+                    }
 
                     updateCurrentUserUI();
                     renderStories();
                     renderBirthdayNotifications();
                     renderInfografisSidebar();
                     renderAutoFilterControls();
+                    renderLineageBranchSwitcher();
                     renderFamilyTree(currentTreeFilter, currentBranchFilter);
                     renderCustomGroupsStrip();
                     renderOnlineMembers();
@@ -2980,6 +3215,7 @@
                     loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                     posts = loaded;
                     renderPostsFeed();
+                    renderPhotoGalleryWidget();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_posts')));
 
@@ -3049,6 +3285,7 @@
                     loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                     familyStatuses = loaded;
                     renderStories();
+                    renderPhotoGalleryWidget();
                     if (!document.getElementById('statusViewerModal').classList.contains('hidden') && viewerSlides.length > 0) {
                         const activeSlideId = viewerSlides[viewerCurrentIndex]?.id;
                         const updatedSlide = familyStatuses.find((s) => s.id === activeSlideId);
@@ -3153,11 +3390,13 @@
             applyAppSettingsToUI();
             updateCurrentUserUI();
             renderStories();
+            renderPhotoGalleryWidget();
             renderBirthdayNotifications();
             renderInfografisSidebar();
             renderFrequentEmojiBars();
             renderPostsFeed();
             renderAutoFilterControls();
+            renderLineageBranchSwitcher();
             renderFamilyTree(currentTreeFilter, currentBranchFilter);
             renderDonationsView();
             syncActiveChatChannelWithState();
@@ -3238,7 +3477,7 @@
                 const gMeta = getGenderMeta(currentUser.gender, `${currentUser.deceasedTitle || ''} ${currentUser.role || ''} ${currentUser.name || ''}`);
                 const parts = [`${gMeta.symbol} ${gMeta.label}`];
                 if (currentUser.role) parts.push(currentUser.role);
-                if (currentUser.isDeceased) parts.push(getDeceasedTitle(currentUser));
+                if (currentUser.isDeceased) parts.push(getDeceasedLabel(currentUser));
                 mqRole.innerText = parts.join(' • ');
             }
 
@@ -3375,50 +3614,126 @@
             if (!appSettings.notifMuted && appSettings.soundNotifEnabled) {
                 playNotificationChime();
             }
-            pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: localSettingsUpdatedAtMs });
-            if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                const settingsRef = doc(db, 'family_meta', 'settings');
-                const snap = await getDoc(settingsRef).catch(() => null);
-                if (snap && snap.exists()) {
-                    const upd = buildSettingsFirestorePayload(appSettings, snap.data().ownerUid);
-                    delete upd.ownerUid;
-                    delete upd.visibility;
-                    await safeFirestoreUpdate(settingsRef, upd, 'family_meta/settings');
-                } else {
-                    await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings), 'family_meta/settings', OperationType.CREATE);
+            if (authSessionState.isAdmin) {
+                pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: localSettingsUpdatedAtMs });
+                if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
+                    const settingsRef = doc(db, 'family_meta', 'settings');
+                    const snap = await getDoc(settingsRef).catch(() => null);
+                    if (snap && snap.exists()) {
+                        const upd = buildSettingsFirestorePayload(appSettings, snap.data().ownerUid);
+                        delete upd.ownerUid;
+                        delete upd.visibility;
+                        await safeFirestoreUpdate(settingsRef, upd, 'family_meta/settings');
+                    } else {
+                        await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings), 'family_meta/settings', OperationType.CREATE);
+                    }
                 }
             }
             showToast(appSettings.notifMuted ? 'Notifikasi di-mute (senyap)' : 'Notifikasi suara diaktifkan', { force: true, silent: true });
         };
 
+        window.resetAllMenusVisible = function() {
+            if (!authSessionState.isAdmin) {
+                showToast('Hanya Super Admin yang dapat mengatur visibilitas menu.', { force: true });
+                return;
+            }
+            [
+                'settingShowFeed',
+                'settingShowTree',
+                'settingShowDonations',
+                'settingShowEvents',
+                'settingShowUserMenu',
+                'settingShowSettingsMenu',
+                'settingShowGallery',
+                'settingShowBlast',
+                'settingShowStories',
+                'settingShowInfografis',
+                'settingShowChat',
+                'settingShowCity',
+                'settingShowBirthDate',
+                'settingShowParent'
+            ].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.checked = true;
+            });
+            showToast('Semua menu dicentang tampil — klik Simpan Pengaturan untuk menerapkan.', { force: true, silent: true });
+        };
+
         window.openSettingsModal = function() {
+            if (!authSessionState.isAdmin && appSettings.showSettingsMenu === false) {
+                showToast('Menu Setting hanya tersedia untuk Super Admin.', { force: true });
+                return;
+            }
             document.getElementById('settingHeaderTitle').value = appSettings.headerTitle || 'KeluargaKita';
             document.getElementById('settingHeaderSubtitle').value = appSettings.headerSubtitle || 'Silsilah & Jejaring Keluarga';
             document.getElementById('settingFamilyTitle').value = appSettings.familyTitle;
             document.getElementById('settingSoundNotif').checked = appSettings.soundNotifEnabled !== false;
             document.getElementById('settingMuteNotif').checked = !!appSettings.notifMuted;
-            document.getElementById('settingShowBlast').checked = appSettings.showBlast;
-            document.getElementById('settingShowStories').checked = appSettings.showStories;
-            document.getElementById('settingShowInfografis').checked = appSettings.showInfografis;
-            document.getElementById('settingShowEvents').checked = appSettings.showEvents;
-            document.getElementById('settingShowChat').checked = appSettings.showChat;
-            document.getElementById('settingShowCity').checked = appSettings.showCity;
-            document.getElementById('settingShowBirthDate').checked = appSettings.showBirthDate;
-            document.getElementById('settingShowParent').checked = appSettings.showParent;
+
+            document.getElementById('settingShowFeed').checked = appSettings.showFeed !== false;
+            document.getElementById('settingShowTree').checked = appSettings.showTree !== false;
+            document.getElementById('settingShowDonations').checked = appSettings.showDonations !== false;
+            document.getElementById('settingShowEvents').checked = appSettings.showEvents !== false;
+            document.getElementById('settingShowUserMenu').checked = appSettings.showUserMenu !== false;
+            document.getElementById('settingShowSettingsMenu').checked = appSettings.showSettingsMenu !== false;
+            document.getElementById('settingShowGallery').checked = appSettings.showGallery !== false;
+
+            document.getElementById('settingShowBlast').checked = appSettings.showBlast !== false;
+            document.getElementById('settingShowStories').checked = appSettings.showStories !== false;
+            document.getElementById('settingShowInfografis').checked = appSettings.showInfografis !== false;
+            document.getElementById('settingShowChat').checked = appSettings.showChat !== false;
+            document.getElementById('settingShowCity').checked = appSettings.showCity !== false;
+            document.getElementById('settingShowBirthDate').checked = appSettings.showBirthDate !== false;
+            document.getElementById('settingShowParent').checked = appSettings.showParent !== false;
+
+            const isAdmin = Boolean(authSessionState.isAdmin);
+            const roleBanner = document.getElementById('settingsRoleBanner');
+            const globalSec = document.getElementById('settingsAdminGlobalSection');
+            if (roleBanner) roleBanner.classList.toggle('hidden', isAdmin);
+            if (globalSec) {
+                globalSec.classList.toggle('opacity-60', !isAdmin);
+                globalSec.querySelectorAll('input, button').forEach((el) => {
+                    el.disabled = !isAdmin;
+                });
+            }
             openModal('settingsModal');
         };
 
         window.saveAppSettings = async function() {
+            const soundNotifEnabled = document.getElementById('settingSoundNotif').checked;
+            const notifMuted = document.getElementById('settingMuteNotif').checked;
+
+            if (!authSessionState.isAdmin) {
+                appSettings = {
+                    ...appSettings,
+                    soundNotifEnabled,
+                    notifMuted
+                };
+                try {
+                    localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
+                } catch (e) {}
+                applyAppSettingsToUI();
+                closeModal('settingsModal');
+                showToast('Pengaturan notifikasi pribadi disimpan!', { force: true });
+                return;
+            }
+
             appSettings = {
                 headerTitle: document.getElementById('settingHeaderTitle').value.trim() || 'KeluargaKita',
                 headerSubtitle: document.getElementById('settingHeaderSubtitle').value.trim() || 'Silsilah & Jejaring Keluarga',
                 familyTitle: document.getElementById('settingFamilyTitle').value.trim() || 'Pohon Silsilah Keluarga Besar',
-                soundNotifEnabled: document.getElementById('settingSoundNotif').checked,
-                notifMuted: document.getElementById('settingMuteNotif').checked,
+                soundNotifEnabled,
+                notifMuted,
+                showFeed: document.getElementById('settingShowFeed').checked,
+                showTree: document.getElementById('settingShowTree').checked,
+                showDonations: document.getElementById('settingShowDonations').checked,
+                showEvents: document.getElementById('settingShowEvents').checked,
+                showUserMenu: document.getElementById('settingShowUserMenu').checked,
+                showSettingsMenu: document.getElementById('settingShowSettingsMenu').checked,
+                showGallery: document.getElementById('settingShowGallery').checked,
                 showBlast: document.getElementById('settingShowBlast').checked,
                 showStories: document.getElementById('settingShowStories').checked,
                 showInfografis: document.getElementById('settingShowInfografis').checked,
-                showEvents: document.getElementById('settingShowEvents').checked,
                 showChat: document.getElementById('settingShowChat').checked,
                 showCity: document.getElementById('settingShowCity').checked,
                 showBirthDate: document.getElementById('settingShowBirthDate').checked,
@@ -3447,7 +3762,7 @@
                     await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings), 'family_meta/settings', OperationType.CREATE);
                 }
             }
-            showToast('Setting menu & tampilan disimpan!', { force: true });
+            showToast('Setting menu & tampilan Super Admin disimpan!', { force: true });
         };
 
         function applyAppSettingsToUI() {
@@ -3465,15 +3780,15 @@
                 const isMuted = !!appSettings.notifMuted;
                 const isSoundOn = appSettings.soundNotifEnabled !== false;
                 if (isMuted) {
-                    muteBtn.className = 'w-9 h-9 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 flex items-center justify-center transition';
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 flex items-center justify-center shrink-0 transition';
                     muteIcon.className = 'fa-solid fa-bell-slash text-xs';
                     muteBtn.title = 'Notifikasi Di-Mute (Klik untuk Aktifkan)';
                 } else if (!isSoundOn) {
-                    muteBtn.className = 'w-9 h-9 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 hover:bg-slate-200 flex items-center justify-center transition';
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-slate-100 text-slate-600 border border-slate-200/70 hover:bg-slate-200 flex items-center justify-center shrink-0 transition';
                     muteIcon.className = 'fa-regular fa-bell text-xs';
                     muteBtn.title = 'Notifikasi Aktif Tanpa Suara (Klik untuk Mute)';
                 } else {
-                    muteBtn.className = 'w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center transition';
+                    muteBtn.className = 'w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 flex items-center justify-center shrink-0 transition';
                     muteIcon.className = 'fa-solid fa-bell text-xs';
                     muteBtn.title = 'Suara Notifikasi Aktif (Klik untuk Mute)';
                 }
@@ -3484,29 +3799,59 @@
                 treeHeading.innerHTML = `<span class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center text-sm shadow-2xs"><i class="fa-solid fa-sitemap"></i></span> ${escapeHtml(appSettings.familyTitle)}`;
             }
 
+            const isAdmin = Boolean(authSessionState.isAdmin);
+            const visibilityMap = {
+                feed: appSettings.showFeed !== false,
+                tree: appSettings.showTree !== false,
+                donations: appSettings.showDonations !== false,
+                events: appSettings.showEvents !== false,
+                user: appSettings.showUserMenu !== false,
+                settings: appSettings.showSettingsMenu !== false || isAdmin
+            };
+
+            Object.entries(visibilityMap).forEach(([key, allowed]) => {
+                const deskBtn = document.getElementById(`desktop-tab-${key}`);
+                const mobBtn = document.getElementById(`bottom-tab-${key}`);
+                if (deskBtn) deskBtn.classList.toggle('hidden', !allowed);
+                if (mobBtn) mobBtn.classList.toggle('hidden', !allowed);
+            });
+
             const headerBlastBtn = document.getElementById('headerBlastBtn');
-            if (headerBlastBtn) headerBlastBtn.classList.toggle('hidden', !appSettings.showBlast);
+            if (headerBlastBtn) headerBlastBtn.classList.toggle('hidden', appSettings.showBlast === false);
 
             const storiesCard = document.getElementById('widgetStoriesCard');
-            if (storiesCard) storiesCard.classList.toggle('hidden', !appSettings.showStories);
+            if (storiesCard) storiesCard.classList.toggle('hidden', appSettings.showStories === false);
+
+            const galleryCard = document.getElementById('widgetPhotoGalleryCard');
+            if (galleryCard) galleryCard.classList.toggle('hidden', appSettings.showGallery === false);
 
             const infoCard = document.getElementById('widgetInfografisCard');
-            if (infoCard) infoCard.classList.toggle('hidden', !appSettings.showInfografis);
-
-            const bottomTabEvents = document.getElementById('bottom-tab-events');
-            if (bottomTabEvents) bottomTabEvents.classList.toggle('hidden', !appSettings.showEvents);
-
-            const desktopTabEvents = document.getElementById('desktop-tab-events');
-            if (desktopTabEvents) desktopTabEvents.classList.toggle('hidden', !appSettings.showEvents);
+            if (infoCard) infoCard.classList.toggle('hidden', appSettings.showInfografis === false);
 
             const chatSide = document.getElementById('chatSidebar');
             if (chatSide) {
-                chatSide.classList.toggle('xl:hidden', !appSettings.showChat);
-                if (!appSettings.showChat) chatSide.classList.add('hidden');
+                chatSide.classList.toggle('xl:hidden', appSettings.showChat === false);
+                if (appSettings.showChat === false) chatSide.classList.add('hidden');
+            }
+
+            // Hide add-member buttons for non-admins (strict RBAC)
+            const treeAddBtn = document.getElementById('treeHeaderAddMemberBtn');
+            if (treeAddBtn) treeAddBtn.classList.toggle('hidden', !isAdmin);
+            const createUserBtn = document.getElementById('openCreateUserBtn');
+            if (createUserBtn) createUserBtn.classList.toggle('hidden', !isAdmin);
+
+            // Auto-redirect if the currently open tab was hidden by Super Admin
+            const activeTab = ['feed', 'tree', 'donations', 'events'].find((t) => {
+                const el = document.getElementById(`view-${t}`);
+                return el && !el.classList.contains('hidden');
+            });
+            if (activeTab && !visibilityMap[activeTab]) {
+                const fallbackTab = ['feed', 'tree', 'donations', 'events'].find((t) => visibilityMap[t]);
+                if (fallbackTab) switchMainTab(fallbackTab);
             }
         }
 
-        // --- 6. MANAJEMEN USER TERPUSAT & RELASI ANTAR USER (2-VIEW + ALMARHUM/ALMARHUMAH) ---
+        // --- 6. MANAJEMEN USER TERPUSAT & RELASI ANTAR USER (RBAC SUPER ADMIN + VERIFIKASI) ---
         window.switchUserModalView = function(viewName = 'list') {
             const listView = document.getElementById('userListView');
             const formView = document.getElementById('userFormView');
@@ -3523,16 +3868,25 @@
         };
 
         window.openUserManagementModal = function(startInCreateForm = false) {
+            if (!authSessionState.isAdmin && appSettings.showUserMenu === false) {
+                showToast('Menu User disembunyikan oleh Super Admin.', { force: true });
+                return;
+            }
             manageUserSearchQuery = '';
             const searchEl = document.getElementById('manageUserSearchInput');
             if (searchEl) searchEl.value = '';
             resetUserManagementForm();
             renderManageUsersList();
-            switchUserModalView(startInCreateForm ? 'form' : 'list');
+            const canCreate = Boolean(authSessionState.isAdmin) && startInCreateForm;
+            switchUserModalView(canCreate ? 'form' : 'list');
             openModal('userManagementModal');
         };
 
         window.openCreateUserFormView = function() {
+            if (!authSessionState.isAdmin) {
+                showToast('Hanya Super Admin yang dapat menambah anggota baru.', { force: true });
+                return;
+            }
             resetUserManagementForm();
             switchUserModalView('form');
         };
@@ -3566,6 +3920,8 @@
             const relType = document.getElementById('manageUserRelationType').value;
             const wrap = document.getElementById('relatedUserWrapper');
             const relSelect = document.getElementById('manageUserRelatedId');
+            const branchWrap = document.getElementById('manageUserBranchNameWrap');
+            if (branchWrap) branchWrap.classList.toggle('hidden', relType !== 'root');
             if (!relType || relType === 'root') {
                 wrap.classList.add('hidden');
                 if (relSelect) relSelect.value = '';
@@ -3579,6 +3935,8 @@
         window.toggleEditProfileRelatedSelect = function() {
             const relType = document.getElementById('editProfileRelationType').value;
             const wrap = document.getElementById('editProfileRelatedWrapper');
+            const branchWrap = document.getElementById('editProfileBranchNameWrap');
+            if (branchWrap) branchWrap.classList.toggle('hidden', relType !== 'root');
             if (!relType || relType === 'root') {
                 wrap.classList.add('hidden');
             } else {
@@ -3614,6 +3972,8 @@
             populateRelatedUserDropdown('manageUserRelatedId', null, '');
             const relIdEl = document.getElementById('manageUserRelatedId');
             if (relIdEl) relIdEl.value = '';
+            const branchEl = document.getElementById('manageUserBranchName');
+            if (branchEl) branchEl.value = '';
             document.getElementById('manageUserCity').value = '';
             document.getElementById('manageUserBirthDate').value = '';
             document.getElementById('manageUserRole').value = '';
@@ -3634,6 +3994,10 @@
         };
 
         window.editManagedUser = function(memberId) {
+            if (!authSessionState.isAdmin && memberId !== authSessionState.memberId) {
+                showToast('Hanya Super Admin yang dapat mengubah data anggota lain.', { force: true });
+                return;
+            }
             const m = familyMembers.find(x => x.id === memberId);
             if (!m) return;
             const resolvedGender = normalizeGender(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`);
@@ -3645,6 +4009,8 @@
             document.getElementById('manageUserPhone').value = m.phone || '';
             document.getElementById('manageUserEmail').value = m.email || '';
             document.getElementById('manageUserRelationType').value = m.relationType || 'root';
+            const branchEl = document.getElementById('manageUserBranchName');
+            if (branchEl) branchEl.value = m.branchName || '';
             toggleRelatedUserSelect();
             if (m.relatedId) {
                 populateRelatedUserDropdown('manageUserRelatedId', m.id, m.relatedId);
@@ -3670,6 +4036,10 @@
 
         window.saveManagedUser = async function() {
             const editId = document.getElementById('manageUserId').value.trim();
+            if (!authSessionState.isAdmin && (!editId || editId !== authSessionState.memberId)) {
+                showToast('Hanya Super Admin yang dapat menambah atau mengubah data anggota lain.', { force: true });
+                return;
+            }
             const name = document.getElementById('manageUserName').value.trim();
             const rawGender = (document.getElementById('manageUserGender')?.value || '').trim();
             const rawUsername = document.getElementById('manageUserUsername').value.trim();
@@ -3677,6 +4047,7 @@
             const rawEmail = document.getElementById('manageUserEmail').value.trim();
             const relationType = (document.getElementById('manageUserRelationType').value || '').trim();
             const relatedId = relationType === 'root' ? null : (document.getElementById('manageUserRelatedId').value || null);
+            const branchName = relationType === 'root' ? (document.getElementById('manageUserBranchName')?.value.trim() || '') : '';
             const city = document.getElementById('manageUserCity').value.trim();
             const birthDate = document.getElementById('manageUserBirthDate').value || '';
             const role = document.getElementById('manageUserRole').value.trim() || 'Anggota Keluarga';
@@ -3701,9 +4072,20 @@
             }
 
             const gender = normalizeGender(rawGender, name);
+            const cleanUsername = normalizeUsernameClient(rawUsername || name);
+            const fakeCheck = isLikelyFakeAccount({
+                name,
+                username: cleanUsername,
+                email: rawEmail,
+                phone: rawPhone
+            });
+            if (fakeCheck.fake) {
+                showToast(fakeCheck.reason, { force: true });
+                return;
+            }
+
             const deceasedTitle = isDeceased ? (document.getElementById('manageUserDeceasedTitle')?.value || (gender === 'Perempuan' ? 'Almarhumah' : 'Almarhum')) : '';
             const deathDate = isDeceased ? (document.getElementById('manageUserDeathDate')?.value || '') : '';
-            const cleanUsername = normalizeUsernameClient(rawUsername || name);
             const nowMs = Date.now();
 
             if (editId) {
@@ -3716,6 +4098,7 @@
                         username: cleanUsername || familyMembers[idx].username,
                         relationType,
                         relatedId,
+                        branchName,
                         city,
                         birthDate,
                         role,
@@ -3738,12 +4121,34 @@
                     });
                     await pushFamilyStateToServer({ members: [familyMembers[idx]] });
                     if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_members', editId),
-                            buildMemberFirestorePayload(familyMembers[idx], familyMembers[idx].ownerUid, familyMembers[idx].createdAt),
-                            `family_members/${editId}`,
-                            OperationType.UPDATE
-                        );
+                        if (authSessionState.isAdmin) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_members', editId),
+                                buildMemberFirestorePayload(familyMembers[idx], familyMembers[idx].ownerUid, familyMembers[idx].createdAt),
+                                `family_members/${editId}`,
+                                OperationType.UPDATE
+                            );
+                        } else if (familyMembers[idx].ownerUid === authUser.uid) {
+                            await safeFirestoreUpdate(
+                                doc(db, 'family_members', editId),
+                                {
+                                    name,
+                                    username: familyMembers[idx].username,
+                                    gender,
+                                    role,
+                                    city: city || 'Indonesia',
+                                    birthDate,
+                                    isDeceased,
+                                    deceasedTitle,
+                                    deathDate,
+                                    avatar: familyMembers[idx].avatar,
+                                    online: familyMembers[idx].online,
+                                    updatedAtMs: nowMs,
+                                    updatedAt: serverTimestamp()
+                                },
+                                `family_members/${editId}`
+                            );
+                        }
                     }
                     showToast(`Data ${name} berhasil diperbarui!`);
                 }
@@ -3764,6 +4169,9 @@
                     deathDate,
                     relationType,
                     relatedId,
+                    branchName,
+                    verified: Boolean(authSessionState.isAdmin),
+                    verificationMethod: authSessionState.isAdmin ? 'admin' : 'pending_verification',
                     avatar,
                     online: !isDeceased,
                     updatedAtMs: nowMs
@@ -3773,7 +4181,8 @@
                 await syncMemberWithServer(newMember, {
                     email: rawEmail || '',
                     phone: rawPhone || '',
-                    isNew: true
+                    isNew: true,
+                    verified: true
                 });
                 await pushFamilyStateToServer({ members: [newMember] });
                 if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
@@ -3793,12 +4202,38 @@
         };
 
         window.deleteManagedUser = async function(memberId) {
+            if (!authSessionState.isAdmin) {
+                showToast('Hanya Super Admin yang dapat menghapus anggota keluarga.', { force: true });
+                return;
+            }
+            if (memberId === authSessionState.memberId) {
+                showToast('Super Admin tidak dapat menghapus akun sendiri.', { force: true });
+                return;
+            }
             if (familyMembers.length <= 1) {
                 showToast('Minimal harus tersisa 1 anggota keluarga!');
                 return;
             }
             const target = familyMembers.find(m => m.id === memberId);
             if (!target) return;
+
+            if (isBackendApiAvailable) {
+                const token = await getBearerAuthToken();
+                if (token) {
+                    const delRes = await safeJsonFetch('/api/auth/delete-member', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ memberId })
+                    });
+                    if (!delRes.ok && !delRes.staticHost) {
+                        showToast(delRes.data?.message || 'Gagal menghapus anggota.');
+                        return;
+                    }
+                }
+            }
 
             familyMembers = familyMembers.filter(m => m.id !== memberId);
             recomputeGenerationsUnlimited();
@@ -3812,13 +4247,138 @@
             if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
                 await safeFirestoreDelete(doc(db, 'family_members', memberId), `family_members/${memberId}`);
             }
+            await fetchAuthDirectory();
             renderAllUI();
             showToast(`${target.name} telah dihapus.`);
+        };
+
+        window.toggleMemberVerified = async function(memberId) {
+            if (!authSessionState.isAdmin) {
+                showToast('Hanya Super Admin yang dapat memverifikasi akun.', { force: true });
+                return;
+            }
+            const idx = familyMembers.findIndex((m) => m.id === memberId);
+            if (idx === -1) return;
+            const dirInfo = authDirectoryMap[memberId] || {};
+            const currentVerified = typeof dirInfo.verified === 'boolean' ? dirInfo.verified : Boolean(familyMembers[idx].verified !== false);
+            const nextVerified = !currentVerified;
+
+            if (isBackendApiAvailable) {
+                const token = await getBearerAuthToken();
+                if (token) {
+                    const res = await safeJsonFetch('/api/auth/verify-member', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ memberId, verified: nextVerified })
+                    });
+                    if (!res.ok && !res.staticHost) {
+                        showToast(res.data?.message || 'Gagal memperbarui status verifikasi.');
+                        return;
+                    }
+                }
+            }
+
+            familyMembers[idx] = {
+                ...familyMembers[idx],
+                verified: nextVerified,
+                verificationMethod: nextVerified ? 'admin' : 'pending_verification',
+                updatedAtMs: Date.now()
+            };
+            authDirectoryMap[memberId] = {
+                ...dirInfo,
+                verified: nextVerified,
+                verificationMethod: nextVerified ? 'admin' : 'pending_verification'
+            };
+
+            if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
+                await safeFirestoreUpdate(
+                    doc(db, 'family_members', memberId),
+                    {
+                        verified: nextVerified,
+                        verificationMethod: nextVerified ? 'admin' : 'pending_verification',
+                        updatedAt: serverTimestamp()
+                    },
+                    `family_members/${memberId}`
+                );
+            }
+            renderManageUsersList();
+            showToast(`${familyMembers[idx].name} ${nextVerified ? 'diverifikasi ✓' : 'ditandai belum verifikasi'}.`, { force: true });
+        };
+
+        window.pruneUnverifiedUsers = async function() {
+            if (!authSessionState.isAdmin) {
+                showToast('Hanya Super Admin yang dapat membersihkan akun sampah.', { force: true });
+                return;
+            }
+            let removedIds = [];
+            if (isBackendApiAvailable) {
+                const token = await getBearerAuthToken();
+                if (token) {
+                    const res = await safeJsonFetch('/api/auth/prune-unverified', {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    if (res.ok && res.data) {
+                        removedIds = Array.isArray(res.data.removedIds) ? res.data.removedIds : [];
+                    }
+                }
+            } else {
+                removedIds = familyMembers
+                    .filter((m) => {
+                        if (m.id === authSessionState.memberId) return false;
+                        const isFake = isLikelyFakeAccount(m).fake;
+                        return m.verified === false || isFake;
+                    })
+                    .map((m) => m.id);
+            }
+
+            if (removedIds.length === 0) {
+                showToast('Tidak ada akun fake atau belum terverifikasi.', { force: true });
+                return;
+            }
+            const removeSet = new Set(removedIds);
+            familyMembers = familyMembers.filter((m) => !removeSet.has(m.id));
+            recomputeGenerationsUnlimited();
+            if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
+                for (const id of removedIds) {
+                    await safeFirestoreDelete(doc(db, 'family_members', id), `family_members/${id}`);
+                }
+            }
+            await fetchAuthDirectory();
+            renderAllUI();
+            showToast(`${removedIds.length} akun fake / belum terverifikasi dibersihkan.`, { force: true });
         };
 
         function renderManageUsersList() {
             const container = document.getElementById('manageUsersListContainer');
             const badge = document.getElementById('manageUserCountBadge');
+            const rbacBanner = document.getElementById('userRbacReadonlyBanner');
+            const cleanupBar = document.getElementById('adminUserCleanupBar');
+            const cleanupStats = document.getElementById('adminVerifyStatsText');
+            const createUserBtn = document.getElementById('openCreateUserBtn');
+
+            const isAdmin = Boolean(authSessionState.isAdmin);
+            if (rbacBanner) rbacBanner.classList.toggle('hidden', isAdmin);
+            if (createUserBtn) createUserBtn.classList.toggle('hidden', !isAdmin);
+
+            if (cleanupBar) {
+                cleanupBar.classList.toggle('hidden', !isAdmin);
+                if (isAdmin && cleanupStats) {
+                    let verifiedCount = 0;
+                    let unverifiedCount = 0;
+                    familyMembers.forEach((m) => {
+                        const d = authDirectoryMap[m.id] || {};
+                        const isVer = typeof d.verified === 'boolean' ? d.verified : m.verified !== false;
+                        if (isVer) verifiedCount++;
+                        else unverifiedCount++;
+                    });
+                    cleanupStats.innerText = `${verifiedCount} Terverifikasi • ${unverifiedCount} Belum Verifikasi`;
+                }
+            }
+
             if (!container) return;
 
             const filtered = familyMembers.filter((m) => {
@@ -3829,6 +4389,7 @@
                     m.name.toLowerCase().includes(manageUserSearchQuery) ||
                     uname.includes(manageUserSearchQuery) ||
                     (m.city || '').toLowerCase().includes(manageUserSearchQuery) ||
+                    (m.branchName || '').toLowerCase().includes(manageUserSearchQuery) ||
                     (m.isDeceased && getDeceasedLabel(m).toLowerCase().includes(manageUserSearchQuery))
                 );
             });
@@ -3842,11 +4403,44 @@
 
             container.innerHTML = filtered.map(m => {
                 const isActive = m.id === currentUser.id;
+                const isSelf = m.id === authSessionState.memberId;
                 const relLabel = getRelationTagLabel(m);
                 const dirInfo = authDirectoryMap[m.id] || {};
                 const uname = m.username || dirInfo.username || normalizeUsernameClient(m.name);
                 const hasPwd = Boolean(dirInfo.hasPassword);
+                const isVerified = typeof dirInfo.verified === 'boolean' ? dirInfo.verified : m.verified !== false;
                 const gMeta = getGenderMeta(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`);
+
+                let actionsHtml = '';
+                if (isAdmin) {
+                    actionsHtml = `
+                        <button type="button" onclick="toggleMemberVerified('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-emerald-50 ${isVerified ? 'text-emerald-600' : 'text-slate-400'} border border-slate-200/70 flex items-center justify-center text-xs transition" title="${isVerified ? 'Terverifikasi (Klik untuk cabut)' : 'Verifikasi Akun Ini'}">
+                            <i class="fa-solid ${isVerified ? 'fa-shield-check' : 'fa-user-check'}"></i>
+                        </button>
+                        <button type="button" onclick="openChangePasswordModal('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-amber-50 text-amber-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Atur / Ganti Password User">
+                            <i class="fa-solid fa-key"></i>
+                        </button>
+                        <button type="button" onclick="editManagedUser('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Edit User">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        ${!isSelf ? `
+                        <button type="button" onclick="deleteManagedUser('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Hapus User">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>` : ''}
+                    `;
+                } else if (isSelf) {
+                    actionsHtml = `
+                        <button type="button" onclick="openChangePasswordModal('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-amber-50 text-amber-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Ganti Password Saya">
+                            <i class="fa-solid fa-key"></i>
+                        </button>
+                        <button type="button" onclick="editManagedUser('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Edit Profil Saya">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                    `;
+                } else {
+                    actionsHtml = `<span class="text-[9px] font-bold text-slate-400 px-2 py-0.5 rounded-full bg-white border border-slate-200/80">Read-only</span>`;
+                }
+
                 return `
                     <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border ${isActive ? 'border-indigo-400 bg-indigo-50/70' : 'border-slate-200'}">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -3858,22 +4452,18 @@
                                     <span class="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded border ${gMeta.badgeClass}">${gMeta.symbol} ${gMeta.shortLabel}</span>
                                     ${renderDeceasedBadge(m, true)}
                                     <span class="inline-block text-[9px] font-bold text-violet-700 bg-violet-50 border border-violet-200/70 px-1.5 py-0.5 rounded truncate max-w-[130px]">${escapeHtml(relLabel)}</span>
-                                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded border ${hasPwd ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70' : 'bg-amber-50 text-amber-700 border-amber-200/70'}">
-                                        <i class="fa-solid ${hasPwd ? 'fa-lock' : 'fa-unlock'} mr-0.5"></i>${hasPwd ? 'Aktif' : 'Belum Pwd'}
+                                    ${m.branchName ? `<span class="inline-block text-[9px] font-bold text-teal-700 bg-teal-50 border border-teal-200/70 px-1.5 py-0.5 rounded truncate max-w-[120px]">🌿 ${escapeHtml(m.branchName)}</span>` : ''}
+                                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded border ${isVerified ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70' : 'bg-rose-50 text-rose-700 border-rose-200/70'}">
+                                        ${isVerified ? '✓ Terverifikasi' : 'Belum Verifikasi'}
+                                    </span>
+                                    <span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded border ${hasPwd ? 'bg-slate-100 text-slate-700 border-slate-200/70' : 'bg-amber-50 text-amber-700 border-amber-200/70'}">
+                                        <i class="fa-solid ${hasPwd ? 'fa-lock' : 'fa-unlock'} mr-0.5"></i>${hasPwd ? 'Pwd' : 'No Pwd'}
                                     </span>
                                 </div>
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="openChangePasswordModal('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-amber-50 text-amber-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Atur / Ganti Password User">
-                                <i class="fa-solid fa-key"></i>
-                            </button>
-                            <button type="button" onclick="editManagedUser('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Edit User">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button type="button" onclick="deleteManagedUser('${m.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200/70 flex items-center justify-center text-xs transition" title="Hapus User">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
+                            ${actionsHtml}
                         </div>
                     </div>
                 `;
@@ -3893,6 +4483,8 @@
             document.getElementById('editProfilePhone').value = authSessionState.phone || '';
             document.getElementById('editProfileEmail').value = authSessionState.email || '';
             document.getElementById('editProfileRelationType').value = currentUser.relationType || 'root';
+            const editBranchInp = document.getElementById('editProfileBranchName');
+            if (editBranchInp) editBranchInp.value = currentUser.branchName || '';
             toggleEditProfileRelatedSelect();
             if (currentUser.relatedId) {
                 populateRelatedUserDropdown('editProfileRelatedId', currentUser.id, currentUser.relatedId);
@@ -4145,6 +4737,7 @@
             const newEmail = document.getElementById('editProfileEmail').value.trim();
             const newRelType = document.getElementById('editProfileRelationType').value;
             const newRelId = newRelType === 'root' ? null : (document.getElementById('editProfileRelatedId').value || null);
+            const newBranchName = newRelType === 'root' ? (document.getElementById('editProfileBranchName')?.value.trim() || '') : '';
             const newCity = document.getElementById('editProfileCity').value.trim() || 'Indonesia';
             const newBirthDate = document.getElementById('editProfileBirthDate').value || '';
             const newRole = document.getElementById('editProfileRole').value.trim() || 'Anggota Keluarga';
@@ -4158,13 +4751,26 @@
                 return;
             }
 
+            const fakeCheck = isLikelyFakeAccount({
+                name: newName,
+                username: newUsername,
+                email: newEmail,
+                phone: newPhone
+            });
+            if (fakeCheck.fake) {
+                showToast(fakeCheck.reason, { force: true });
+                return;
+            }
+
+            const nowMs = Date.now();
             const updatedMember = {
                 ...currentUser,
                 name: newName,
                 gender: newGender,
                 username: newUsername || currentUser.username,
-                relationType: newRelType,
-                relatedId: newRelId,
+                relationType: authSessionState.isAdmin ? newRelType : currentUser.relationType,
+                relatedId: authSessionState.isAdmin ? newRelId : currentUser.relatedId,
+                branchName: authSessionState.isAdmin ? newBranchName : (currentUser.branchName || ''),
                 city: newCity,
                 birthDate: newBirthDate,
                 role: newRole,
@@ -4173,7 +4779,7 @@
                 deathDate,
                 online: isDeceased ? false : Boolean(currentUser.online),
                 avatar: newAvatar,
-                updatedAtMs: Date.now()
+                updatedAtMs: nowMs
             };
 
             const idx = familyMembers.findIndex(m => m.id === currentUser.id);
@@ -4192,12 +4798,34 @@
             closeModal('editProfileModal');
 
             if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                await safeFirestoreSet(
-                    doc(db, 'family_members', currentUser.id),
-                    buildMemberFirestorePayload(currentUser, currentUser.ownerUid, currentUser.createdAt),
-                    `family_members/${currentUser.id}`,
-                    OperationType.UPDATE
-                );
+                if (authSessionState.isAdmin) {
+                    await safeFirestoreSet(
+                        doc(db, 'family_members', currentUser.id),
+                        buildMemberFirestorePayload(currentUser, currentUser.ownerUid, currentUser.createdAt),
+                        `family_members/${currentUser.id}`,
+                        OperationType.UPDATE
+                    );
+                } else if (currentUser.ownerUid === authUser.uid) {
+                    await safeFirestoreUpdate(
+                        doc(db, 'family_members', currentUser.id),
+                        {
+                            name: newName,
+                            username: currentUser.username,
+                            gender: newGender,
+                            role: newRole,
+                            city: newCity,
+                            birthDate: newBirthDate,
+                            isDeceased,
+                            deceasedTitle,
+                            deathDate,
+                            avatar: newAvatar,
+                            online: currentUser.online,
+                            updatedAtMs: nowMs,
+                            updatedAt: serverTimestamp()
+                        },
+                        `family_members/${currentUser.id}`
+                    );
+                }
             }
             showToast('Profil Anda berhasil diperbarui!');
         };
@@ -4572,7 +5200,9 @@
         window.toggleSignupRelatedSelect = function() {
             const relType = document.getElementById('signupRelationTypeInput')?.value || 'child';
             const wrap = document.getElementById('signupRelatedWrap');
+            const branchWrap = document.getElementById('signupBranchWrap');
             if (wrap) wrap.classList.toggle('hidden', relType === 'root');
+            if (branchWrap) branchWrap.classList.toggle('hidden', relType !== 'root');
         };
 
         window.openAuthLoginModal = async function(defaultTab = 'password', targetMemberId = null) {
@@ -4643,31 +5273,20 @@
             const errBox = document.getElementById('authModalErrorBox');
             if (errBox) errBox.classList.add('hidden');
 
+            const identifier = document.getElementById('signupIdentifierInput')?.value.trim() || '';
+            const password = document.getElementById('signupPasswordInput')?.value || '';
             const name = document.getElementById('signupNameInput')?.value.trim() || '';
-            const gender = normalizeGender(document.getElementById('signupGenderInput')?.value, name);
-            const username = document.getElementById('signupUsernameInput')?.value.trim() || '';
-            const email = document.getElementById('signupEmailInput')?.value.trim() || '';
-            const phone = document.getElementById('signupPhoneInput')?.value.trim() || '';
-            const city = document.getElementById('signupCityInput')?.value.trim() || 'Indonesia';
+            const genderRaw = document.getElementById('signupGenderInput')?.value || '';
             const relationType = document.getElementById('signupRelationTypeInput')?.value || 'child';
             const relatedId = relationType === 'root' ? null : (document.getElementById('signupRelatedIdInput')?.value || null);
-            const password = document.getElementById('signupPasswordInput')?.value || '';
-            const confirmPassword = document.getElementById('signupConfirmPasswordInput')?.value || '';
+            const branchName = relationType === 'root' ? (document.getElementById('signupBranchNameInput')?.value.trim() || '') : '';
 
-            if (!name || name.length < 2) {
-                showAuthModalError('Nama lengkap wajib diisi (minimal 2 karakter).');
-                return;
-            }
-            if (!username && !email && !phone) {
-                showAuthModalError('Isi minimal salah satu: Username, Email, atau Nomor HP untuk login.');
-                return;
-            }
-            if (!password || password.length < 6) {
-                showAuthModalError('Password wajib diisi minimal 6 karakter.');
-                return;
-            }
-            if (password !== confirmPassword) {
-                showAuthModalError('Konfirmasi password tidak cocok.');
+            const validation = validateSignupInput(
+                { identifier, name, gender: genderRaw, relationType, relatedId, branchName, password },
+                Object.values(authDirectoryMap || {})
+            );
+            if (!validation.ok) {
+                showAuthModalError(validation.message);
                 return;
             }
 
@@ -4675,43 +5294,71 @@
             if (submitBtn) submitBtn.disabled = true;
 
             try {
-                const resp = await fetch('/api/auth/signup', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name,
-                        gender,
-                        username,
-                        email,
-                        phone,
-                        city,
-                        relationType,
-                        relatedId,
-                        password,
-                        confirmPassword
-                    })
-                });
-                const data = await resp.json();
-                if (!resp.ok) {
-                    showAuthModalError(data.message || 'Gagal mendaftar akun baru.');
+                if (isBackendApiAvailable) {
+                    const res = await safeJsonFetch('/api/auth/signup', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            identifier,
+                            name: validation.data.name,
+                            gender: validation.data.gender,
+                            username: validation.data.username,
+                            email: validation.data.email,
+                            phone: validation.data.phone,
+                            relationType: validation.data.relationType,
+                            relatedId: validation.data.relatedId,
+                            branchName: validation.data.branchName,
+                            password
+                        })
+                    });
+                    if (!res.staticHost) {
+                        if (!res.ok || !res.data) {
+                            showAuthModalError(res.data?.message || 'Gagal mendaftar akun baru.');
+                            return;
+                        }
+                        if (res.data.member && !familyMembers.some((m) => m.id === res.data.member.id)) {
+                            familyMembers.push(res.data.member);
+                            recomputeGenerationsUnlimited();
+                        }
+                        await applySuccessfulLoginSession(res.data);
+                        if (isCloudReady && isVerifiedFirebaseUser(authUser) && res.data.member) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_members', res.data.member.id),
+                                buildMemberFirestorePayload(res.data.member),
+                                `family_members/${res.data.member.id}`,
+                                OperationType.CREATE
+                            );
+                        }
+                        showToast(`Selamat datang di KeluargaKita, ${res.data.name}!`, { force: true });
+                        return;
+                    }
+                }
+
+                // Static hosting fallback (e.g. GitHub Pages): use Firebase Email Verification or Phone OTP
+                if (validation.data.email && auth) {
+                    const cred = await createUserWithEmailAndPassword(auth, validation.data.email, password);
+                    await updateProfile(cred.user, { displayName: validation.data.name });
+                    await sendEmailVerification(cred.user).catch(() => {});
+                    await signOut(auth).catch(() => {});
+                    switchAuthTab('password');
+                    const loginInp = document.getElementById('loginIdentifierInput');
+                    if (loginInp) loginInp.value = validation.data.email;
+                    showAuthModalError('Akun dibuat! Cek kotak masuk email Anda untuk klik link verifikasi sebelum login.');
                     return;
                 }
-                if (data.member && !familyMembers.some((m) => m.id === data.member.id)) {
-                    familyMembers.push(data.member);
-                    recomputeGenerationsUnlimited();
+                if (validation.data.phone) {
+                    const phoneInp = document.getElementById('phoneOtpNumberInput');
+                    if (phoneInp) phoneInp.value = validation.data.phone;
+                    switchAuthTab('phone');
+                    showAuthModalError('Pada mode static hosting, lanjutkan verifikasi dengan Kirim Kode OTP HP.');
+                    return;
                 }
-                await applySuccessfulLoginSession(data);
-                if (isCloudReady && isVerifiedFirebaseUser(authUser) && data.member) {
-                    await safeFirestoreSet(
-                        doc(db, 'family_members', data.member.id),
-                        buildMemberFirestorePayload(data.member),
-                        `family_members/${data.member.id}`,
-                        OperationType.CREATE
-                    );
-                }
-                showToast(`Selamat datang di KeluargaKita, ${data.name}!`, { force: true });
+                showAuthModalError('Server lokal tidak aktif pada hosting ini. Gunakan Email, tombol Google, atau OTP HP untuk mendaftar & masuk.');
             } catch (err) {
-                showAuthModalError('Terjadi kesalahan koneksi saat mendaftar akun baru.');
+                const msg = err?.code === 'auth/email-already-in-use'
+                    ? 'Email sudah terdaftar. Silakan masuk (Login) dengan akun Anda.'
+                    : (err?.message || 'Terjadi kesalahan saat mendaftar akun baru.');
+                showAuthModalError(msg);
             } finally {
                 if (submitBtn) submitBtn.disabled = false;
             }
@@ -4739,47 +5386,78 @@
             }
 
             try {
-                if (isSetupMode) {
-                    if (password !== confirmPwd) {
-                        showAuthModalError('Konfirmasi password baru tidak sama.');
-                        return;
+                if (isBackendApiAvailable) {
+                    if (isSetupMode) {
+                        if (password !== confirmPwd) {
+                            showAuthModalError('Konfirmasi password baru tidak sama.');
+                            return;
+                        }
+                        const setupRes = await safeJsonFetch('/api/auth/set-initial-password', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ memberId: selectedMemberId, identifier, newPassword: password })
+                        });
+                        if (!setupRes.staticHost) {
+                            if (!setupRes.ok || !setupRes.data) {
+                                showAuthModalError(setupRes.data?.message || 'Gagal mengatur password awal.');
+                                return;
+                            }
+                            await applySuccessfulLoginSession(setupRes.data);
+                            showToast(`Password dibuat & masuk sebagai ${setupRes.data.name}!`, { force: true });
+                            return;
+                        }
+                    } else {
+                        const loginRes = await safeJsonFetch('/api/auth/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ identifier, password })
+                        });
+                        if (!loginRes.staticHost) {
+                            const data = loginRes.data || {};
+                            if (loginRes.status === 403 && data.needsSetup) {
+                                authDirectoryMap[data.memberId] = { ...(authDirectoryMap[data.memberId] || {}), hasPassword: false };
+                                const mObj = familyMembers.find((x) => x.id === data.memberId) || { id: data.memberId };
+                                updatePasswordSetupStateForMember(mObj);
+                                showAuthModalError(data.message);
+                                return;
+                            }
+                            if (!loginRes.ok) {
+                                showAuthModalError(data.message || 'Username atau password salah.');
+                                return;
+                            }
+                            await applySuccessfulLoginSession(data);
+                            showToast(`Berhasil masuk sebagai ${data.name}!`, { force: true });
+                            return;
+                        }
                     }
-                    const resp = await fetch('/api/auth/set-initial-password', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ memberId: selectedMemberId, identifier, newPassword: password })
-                    });
-                    const data = await resp.json();
-                    if (!resp.ok) {
-                        showAuthModalError(data.message || 'Gagal mengatur password awal.');
-                        return;
-                    }
-                    applySuccessfulLoginSession(data);
-                    showToast(`Password dibuat & masuk sebagai ${data.name}!`, { force: true });
-                    return;
                 }
 
-                const resp = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ identifier, password })
-                });
-                const data = await resp.json();
-                if (resp.status === 403 && data.needsSetup) {
-                    authDirectoryMap[data.memberId] = { ...(authDirectoryMap[data.memberId] || {}), hasPassword: false };
-                    const mObj = familyMembers.find((x) => x.id === data.memberId) || { id: data.memberId };
-                    updatePasswordSetupStateForMember(mObj);
-                    showAuthModalError(data.message);
+                // Static GitHub Pages fallback via Firebase Email/Password
+                if (identifier.includes('@') && auth) {
+                    const cred = await signInWithEmailAndPassword(auth, identifier, password);
+                    if (!cred.user.emailVerified) {
+                        await sendEmailVerification(cred.user).catch(() => {});
+                        await signOut(auth).catch(() => {});
+                        showAuthModalError('Email Anda belum diverifikasi. Link verifikasi telah dikirim ulang — silakan cek email Anda.');
+                        return;
+                    }
+                    closeModal('authLoginModal');
                     return;
                 }
-                if (!resp.ok) {
-                    showAuthModalError(data.message || 'Username atau password salah.');
+                if (/^[+\d\s().-]{8,20}$/.test(identifier)) {
+                    const phoneInp = document.getElementById('phoneOtpNumberInput');
+                    if (phoneInp) phoneInp.value = identifier;
+                    switchAuthTab('phone');
+                    showAuthModalError('Pada mode static hosting, gunakan verifikasi OTP HP atau tombol Google.');
                     return;
                 }
-                applySuccessfulLoginSession(data);
-                showToast(`Berhasil masuk sebagai ${data.name}!`, { force: true });
+                showAuthModalError('Pada static hosting (GitHub Pages), silakan login dengan Email terverifikasi, tombol Google, atau OTP HP.');
             } catch (err) {
-                showAuthModalError('Terjadi kesalahan koneksi ke server autentikasi.');
+                if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
+                    showAuthModalError('Email atau password salah, atau gunakan tombol Google / OTP HP.');
+                } else {
+                    showAuthModalError(err?.message || 'Terjadi kesalahan koneksi ke server autentikasi.');
+                }
             }
         };
 
@@ -4957,16 +5635,26 @@
                 openAuthLoginModal('password', targetMemberId || currentUser?.id);
                 return;
             }
+            if (!authSessionState.isAdmin && targetMemberId && targetMemberId !== authSessionState.memberId) {
+                showToast('Hanya Super Admin yang dapat mengubah password akun lain.', { force: true });
+                return;
+            }
             await fetchAuthDirectory();
             const sel = document.getElementById('changePwdTargetSelect');
-            const preId = targetMemberId || authSessionState.memberId || currentUser?.id;
+            const preId = authSessionState.isAdmin
+                ? (targetMemberId || authSessionState.memberId || currentUser?.id)
+                : (authSessionState.memberId || currentUser?.id);
             if (sel) {
-                sel.innerHTML = familyMembers.map((m) => {
+                const candidateMembers = authSessionState.isAdmin
+                    ? familyMembers
+                    : familyMembers.filter((m) => m.id === preId);
+                sel.innerHTML = candidateMembers.map((m) => {
                     const dir = authDirectoryMap[m.id] || {};
                     const uname = m.username || dir.username || normalizeUsernameClient(m.name);
                     const tag = dir.hasPassword ? 'Password Aktif' : 'Belum Ada Password';
                     return `<option value="${m.id}" ${m.id === preId ? 'selected' : ''}>${escapeHtml(m.name)} (@${escapeHtml(uname)}) — ${tag}</option>`;
                 }).join('');
+                sel.disabled = !authSessionState.isAdmin;
             }
             document.getElementById('changePwdCurrentInput').value = '';
             document.getElementById('changePwdNewInput').value = '';
@@ -4993,7 +5681,7 @@
                 if (!hasPwd) {
                     statusBanner.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-600 mr-1"></i> Akun <strong>${escapeHtml(target.name)}</strong> belum memiliki password. Isi password baru di bawah untuk mengaktifkannya.`;
                 } else if (isAdminReset) {
-                    statusBanner.innerHTML = `<i class="fa-solid fa-user-shield text-emerald-600 mr-1"></i> Mode Admin: Anda dapat mengatur ulang password <strong>${escapeHtml(target.name)}</strong>.`;
+                    statusBanner.innerHTML = `<i class="fa-solid fa-user-shield text-emerald-600 mr-1"></i> Mode Super Admin: Anda dapat mengatur ulang password <strong>${escapeHtml(target.name)}</strong>.`;
                 } else if (isProviderReset) {
                     statusBanner.innerHTML = `<i class="fa-solid fa-shield-check text-emerald-600 mr-1"></i> Akun terverifikasi via ${authSessionState.authMethod === 'google' ? 'Google' : 'OTP HP'}. Anda dapat langsung memperbarui password Anda.`;
                 } else {
@@ -5008,6 +5696,11 @@
             if (errBox) errBox.classList.add('hidden');
 
             const targetMemberId = document.getElementById('changePwdTargetSelect').value;
+            if (!authSessionState.isAdmin && targetMemberId !== authSessionState.memberId) {
+                errBox.innerText = 'Hanya Super Admin yang dapat mengubah password akun lain.';
+                errBox.classList.remove('hidden');
+                return;
+            }
             const currentPassword = document.getElementById('changePwdCurrentInput').value;
             const newPassword = document.getElementById('changePwdNewInput').value;
             const confirmPassword = document.getElementById('changePwdConfirmInput').value;
@@ -5029,6 +5722,12 @@
                 return;
             }
 
+            if (!isBackendApiAvailable) {
+                errBox.innerText = 'Pengaturan password lokal tidak tersedia pada static hosting.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
             const token = await getBearerAuthToken();
             if (!token) {
                 errBox.innerText = 'Sesi login tidak aktif. Silakan login ulang.';
@@ -5036,28 +5735,22 @@
                 return;
             }
 
-            try {
-                const resp = await fetch('/api/auth/change-password', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({ targetMemberId, currentPassword, newPassword })
-                });
-                const data = await resp.json();
-                if (!resp.ok) {
-                    errBox.innerText = data.message || 'Gagal mengganti password.';
-                    errBox.classList.remove('hidden');
-                    return;
-                }
-                await fetchAuthDirectory();
-                closeModal('changePasswordModal');
-                showToast(data.message || 'Password berhasil diperbarui!', { force: true });
-            } catch (err) {
-                errBox.innerText = 'Gagal terhubung ke server.';
+            const res = await safeJsonFetch('/api/auth/change-password', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ targetMemberId, currentPassword, newPassword })
+            });
+            if (!res.ok) {
+                errBox.innerText = res.data?.message || 'Gagal mengganti password.';
                 errBox.classList.remove('hidden');
+                return;
             }
+            await fetchAuthDirectory();
+            closeModal('changePasswordModal');
+            showToast(res.data?.message || 'Password berhasil diperbarui!', { force: true });
         };
 
         window.logoutCurrentAccount = async function() {
@@ -5067,6 +5760,7 @@
             [
                 'editProfileModal',
                 'settingsModal',
+                'photoLightboxModal',
                 'userManagementModal',
                 'changePasswordModal',
                 'blastModal',
@@ -5094,7 +5788,7 @@
                         `family_members/${exitingMember.id}`
                     );
                 }
-                if (token) {
+                if (token && isBackendApiAvailable) {
                     await pushFamilyStateToServer({ members: [exitingMember] });
                 }
             }
@@ -5109,7 +5803,7 @@
                 email: '',
                 phone: ''
             };
-            if (token) {
+            if (token && isBackendApiAvailable) {
                 fetch('/api/auth/logout', {
                     method: 'POST',
                     headers: { Authorization: `Bearer ${token}` }
@@ -5282,6 +5976,7 @@
 
             familyStatuses.unshift(newStatus);
             renderStories();
+            renderPhotoGalleryWidget();
             closeModal('createStatusModal');
 
             pushFamilyStateToServer({ statuses: [newStatus] });
@@ -5535,8 +6230,22 @@
             showToast(`Balasan status dikirim ke DM ${slide.userName}`);
         };
 
-        // --- 11. NAVIGATION TABS ---
+        // --- 11. NAVIGATION TABS & GALERI FOTO LIGHTBOX ---
         window.switchMainTab = function(tabName) {
+            const isAdmin = Boolean(authSessionState.isAdmin);
+            const tabAllowed = {
+                feed: appSettings.showFeed !== false,
+                tree: appSettings.showTree !== false,
+                donations: appSettings.showDonations !== false,
+                events: appSettings.showEvents !== false
+            };
+            if (!tabAllowed[tabName]) {
+                if (!isAdmin) {
+                    showToast('Menu ini disembunyikan oleh Super Admin.');
+                    return;
+                }
+            }
+
             ['feed', 'tree', 'donations', 'events'].forEach(t => {
                 const viewEl = document.getElementById(`view-${t}`);
                 if (viewEl) viewEl.classList.add('hidden');
@@ -5577,6 +6286,183 @@
             if (tabName === 'donations') {
                 renderDonationsView();
             }
+            if (tabName === 'tree') {
+                renderLineageBranchSwitcher();
+                renderFamilyTree(currentTreeFilter, currentBranchFilter);
+            }
+        };
+
+        function getAllFamilyGalleryPhotos() {
+            const list = [];
+            const seenKeys = new Set();
+            posts.forEach((p) => {
+                if (!p || !p.image) return;
+                const liveAuthor = getLiveMemberById(p.authorId);
+                const key = `${p.id}_${p.image.slice(0, 64)}`;
+                if (seenKeys.has(key)) return;
+                seenKeys.add(key);
+                list.push({
+                    id: p.id,
+                    url: p.image,
+                    authorName: liveAuthor?.name || p.authorName || 'Keluarga',
+                    meta: `Postingan • ${p.time || 'Momen Keluarga'}`,
+                    caption: p.content || '',
+                    ts: getDocTimeMs(p)
+                });
+            });
+            familyStatuses.forEach((s) => {
+                if (!s || !s.image) return;
+                const liveOwner = getLiveMemberById(s.userId);
+                const key = `${s.id}_${s.image.slice(0, 64)}`;
+                if (seenKeys.has(key)) return;
+                seenKeys.add(key);
+                list.push({
+                    id: s.id,
+                    url: s.image,
+                    authorName: liveOwner?.name || s.userName || 'Keluarga',
+                    meta: `Status Keluarga • ${s.timeLabel || 'Hari ini'}`,
+                    caption: s.text || '',
+                    ts: getDocTimeMs(s)
+                });
+            });
+            return list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        }
+
+        function renderPhotoGalleryWidget() {
+            const grid = document.getElementById('dashboardPhotoGalleryGrid');
+            const countLabel = document.getElementById('galleryPhotoCountLabel');
+            const openFirstBtn = document.getElementById('galleryOpenFirstBtn');
+            if (!grid) return;
+
+            galleryPhotosCache = getAllFamilyGalleryPhotos();
+            if (countLabel) {
+                countLabel.innerText = galleryPhotosCache.length > 0
+                    ? `${galleryPhotosCache.length} foto keluarga • Klik untuk perbesar`
+                    : 'Belum ada foto keluarga yang diposting';
+            }
+            if (openFirstBtn) {
+                openFirstBtn.classList.toggle('hidden', galleryPhotosCache.length === 0);
+            }
+
+            if (galleryPhotosCache.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-5 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400">
+                        <i class="fa-regular fa-images text-lg mb-1 block text-slate-300"></i>
+                        Bagikan foto keluarga di bawah untuk tampil di galeri.
+                    </div>
+                `;
+                return;
+            }
+
+            const maxVisible = 10;
+            const visibleItems = galleryPhotosCache.slice(0, maxVisible);
+            const extraCount = galleryPhotosCache.length - visibleItems.length;
+
+            grid.innerHTML = visibleItems.map((photo, idx) => {
+                const isLastMore = extraCount > 0 && idx === visibleItems.length - 1;
+                return `
+                    <button type="button" onclick="openPhotoLightbox(${idx})" class="group relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <img src="${photo.url}" alt="${escapeHtml(photo.authorName)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200">
+                        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-1.5 text-left">
+                            <p class="text-[9px] font-bold text-white truncate">${escapeHtml(photo.authorName.split(' ')[0])}</p>
+                        </div>
+                        <span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/45 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition">
+                            <i class="fa-solid fa-magnifying-glass-plus"></i>
+                        </span>
+                        ${isLastMore ? `<div class="absolute inset-0 bg-slate-900/65 flex items-center justify-center text-white font-display font-extrabold text-sm">+${extraCount} Foto</div>` : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderPhotoLightbox() {
+            const modal = document.getElementById('photoLightboxModal');
+            const imgEl = document.getElementById('lightboxPreviewImg');
+            const authorEl = document.getElementById('lightboxAuthorLabel');
+            const metaEl = document.getElementById('lightboxMetaLabel');
+            const captionEl = document.getElementById('lightboxCaptionText');
+            const zoomLabelEl = document.getElementById('lightboxZoomLabel');
+            const prevBtn = document.getElementById('lightboxPrevBtn');
+            const nextBtn = document.getElementById('lightboxNextBtn');
+            if (!modal || !imgEl) return;
+
+            const photo = galleryPhotosCache[lightboxCurrentIndex];
+            if (!photo) return;
+
+            imgEl.src = photo.url;
+            imgEl.style.transform = `scale(${lightboxZoom})`;
+            imgEl.style.transformOrigin = 'center center';
+            imgEl.classList.toggle('cursor-zoom-out', lightboxZoom >= 3);
+            imgEl.classList.toggle('cursor-zoom-in', lightboxZoom < 3);
+
+            if (authorEl) authorEl.innerText = photo.authorName || 'Foto Keluarga';
+            if (metaEl) metaEl.innerText = `${photo.meta || ''} (${lightboxCurrentIndex + 1}/${galleryPhotosCache.length})`;
+            if (captionEl) captionEl.innerText = photo.caption || 'Momen kebersamaan keluarga';
+            if (zoomLabelEl) zoomLabelEl.innerText = `${Math.round(lightboxZoom * 100)}%`;
+
+            const showNav = galleryPhotosCache.length > 1;
+            if (prevBtn) prevBtn.classList.toggle('hidden', !showNav);
+            if (nextBtn) nextBtn.classList.toggle('hidden', !showNav);
+        }
+
+        window.openPhotoLightbox = function(index = 0) {
+            if (!galleryPhotosCache.length) {
+                galleryPhotosCache = getAllFamilyGalleryPhotos();
+            }
+            if (!galleryPhotosCache.length) {
+                showToast('Belum ada foto keluarga untuk ditampilkan.');
+                return;
+            }
+            lightboxCurrentIndex = Math.max(0, Math.min(galleryPhotosCache.length - 1, Number(index) || 0));
+            lightboxZoom = 1;
+            renderPhotoLightbox();
+            openModal('photoLightboxModal');
+        };
+
+        window.openPhotoLightboxByPostId = function(postId) {
+            galleryPhotosCache = getAllFamilyGalleryPhotos();
+            const idx = galleryPhotosCache.findIndex((p) => p.id === postId);
+            if (idx !== -1) {
+                openPhotoLightbox(idx);
+                return;
+            }
+            const post = posts.find((p) => p.id === postId);
+            if (post && post.image) {
+                galleryPhotosCache.unshift({
+                    id: post.id,
+                    url: post.image,
+                    authorName: post.authorName || 'Keluarga',
+                    meta: `Postingan • ${post.time || ''}`,
+                    caption: post.content || ''
+                });
+                openPhotoLightbox(0);
+            }
+        };
+
+        window.adjustLightboxZoom = function(delta) {
+            if (lightboxZoom >= 3 && delta > 0) {
+                lightboxZoom = 1;
+            } else {
+                lightboxZoom = Math.min(3.5, Math.max(0.5, Number((lightboxZoom + delta).toFixed(2))));
+            }
+            renderPhotoLightbox();
+        };
+
+        window.resetLightboxZoom = function() {
+            lightboxZoom = 1;
+            renderPhotoLightbox();
+        };
+
+        window.stepPhotoLightbox = function(dir) {
+            if (galleryPhotosCache.length <= 1) return;
+            lightboxCurrentIndex = (lightboxCurrentIndex + dir + galleryPhotosCache.length) % galleryPhotosCache.length;
+            lightboxZoom = 1;
+            renderPhotoLightbox();
+        };
+
+        window.closePhotoLightbox = function() {
+            lightboxZoom = 1;
+            closeModal('photoLightboxModal');
         };
 
         // --- 12. POSTING, MENTION @USER, REACTION, COMMENT & SHARE (DIBATASI PER HARI) ---
@@ -5693,6 +6579,7 @@
             selectedFeedDate = todayKey;
             posts.unshift(newPost);
             renderPostsFeed();
+            renderPhotoGalleryWidget();
             pushFamilyStateToServer({ posts: [newPost] });
 
             if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
@@ -5820,9 +6707,12 @@
                         <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">${formatContentWithMentions(post.content)}</p>
 
                         ${post.image ? `
-                            <div class="rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/70">
-                                <img src="${post.image}" onerror="this.src='https://placehold.co/800x450/eef2ff/4f46e5?text=Momen+Keluarga'" alt="Momen Keluarga" class="w-full max-h-80 object-cover">
-                            </div>
+                            <button type="button" onclick="openPhotoLightboxByPostId('${post.id}')" class="group relative block w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/70 focus:outline-none">
+                                <img src="${post.image}" onerror="this.src='https://placehold.co/800x450/eef2ff/4f46e5?text=Momen+Keluarga'" alt="Momen Keluarga" class="w-full max-h-80 object-cover group-hover:scale-[1.02] transition duration-200 cursor-zoom-in">
+                                <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/55 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition">
+                                    <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Perbesar
+                                </span>
+                            </button>
                         ` : ''}
 
                         <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 gap-2">
@@ -6043,6 +6933,96 @@
             renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
         };
 
+        window.selectLineageBranch = function(rootId) {
+            selectedLineageRootId = rootId || 'all';
+            selectedTreeNodeId = null;
+            renderLineageBranchSwitcher();
+            renderFamilyTree(currentTreeFilter, currentBranchFilter);
+        };
+
+        function renderLineageBranchSwitcher() {
+            const bar = document.getElementById('lineageBranchSwitcherBar');
+            if (!bar) return;
+            const branches = extractLineageBranches(familyMembers);
+            if (selectedLineageRootId !== 'all' && !branches.some((b) => b.branchId === selectedLineageRootId)) {
+                selectedLineageRootId = 'all';
+            }
+            if (branches.length <= 1) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+
+            bar.classList.remove('hidden');
+            const totalMembersCount = familyMembers.length;
+            const allBtnHtml = `
+                <button type="button" onclick="selectLineageBranch('all')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 shrink-0 ${selectedLineageRootId === 'all' ? 'bg-indigo-600 text-white shadow-2xs' : 'bg-white text-slate-700 hover:bg-indigo-50 border border-slate-200'}">
+                    <i class="fa-solid fa-layer-group text-[10px]"></i>
+                    <span>Semua Pohon (${branches.length} Cabang • ${totalMembersCount})</span>
+                </button>
+            `;
+            const branchBtnsHtml = branches.map((b) => {
+                const isSel = selectedLineageRootId === b.branchId;
+                return `
+                    <button type="button" onclick="selectLineageBranch('${b.branchId}')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 shrink-0 ${isSel ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-white text-slate-700 hover:bg-emerald-50 border border-emerald-200/80'}">
+                        <i class="fa-solid ${b.isMain ? 'fa-house-chimney' : 'fa-seedling'} text-[10px]"></i>
+                        <span>${escapeHtml(b.label)}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[9px] ${isSel ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${b.memberCount} org • ${b.genCount} gen</span>
+                    </button>
+                `;
+            }).join('');
+
+            bar.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold text-indigo-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-code-branch"></i>
+                        Pohon Cabang Silsilah (Klik cabang untuk fokus)
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    ${allBtnHtml}
+                    ${branchBtnsHtml}
+                </div>
+            `;
+        }
+
+        window.toggleTreeUnitCollapse = function(unitId) {
+            if (!unitId) return;
+            if (collapsedUnitIds.has(unitId)) {
+                collapsedUnitIds.delete(unitId);
+            } else {
+                collapsedUnitIds.add(unitId);
+            }
+            renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+        };
+
+        window.groupAllTreeBranches = function() {
+            const expandedLayout = buildFamilyGraphLayout(familyMembers, {
+                genFilter: currentTreeFilter,
+                branchFilter: currentBranchFilter,
+                lineageRootId: selectedLineageRootId,
+                collapsedUnitIds: []
+            });
+            const anchors = expandedLayout.unitPillAnchors || [];
+            if (anchors.length === 0) {
+                showToast('Tidak ada sub-cabang untuk diringkas.');
+                return;
+            }
+            const nodeGenByUnit = new Map();
+            expandedLayout.nodes.forEach((n) => nodeGenByUnit.set(n.unitId, n.gen));
+            const subBranchUnits = anchors.filter((a) => (nodeGenByUnit.get(a.unitId) || 1) >= 2).map((a) => a.unitId);
+            const targetIds = subBranchUnits.length > 0 ? subBranchUnits : anchors.map((a) => a.unitId);
+            targetIds.forEach((id) => collapsedUnitIds.add(id));
+            renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+            showToast('Cabang keturunan diringkas (Group). Klik Ungroup untuk membuka kembali.', { silent: true });
+        };
+
+        window.ungroupAllTreeBranches = function() {
+            collapsedUnitIds.clear();
+            renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+            showToast('Semua cabang keturunan dibuka (Ungroup).', { silent: true });
+        };
+
         function renderTreeSelectedNodePanel() {
             const panel = document.getElementById('treeSelectedNodePanel');
             if (!panel) return;
@@ -6055,6 +7035,7 @@
             const gMeta = getGenderMeta(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`);
             const relText = getRelationTagLabel(m);
             const isDec = Boolean(m.isDeceased);
+            const canEditNode = Boolean(authSessionState.isAdmin) || m.id === authSessionState.memberId;
 
             panel.classList.remove('hidden');
             panel.innerHTML = `
@@ -6066,6 +7047,7 @@
                                 <h4 class="font-display font-extrabold text-sm text-slate-800">${escapeHtml(m.name)}</h4>
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${gMeta.badgeClass}">${gMeta.symbol} ${gMeta.label}</span>
                                 <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">Gen ${m.gen}</span>
+                                ${m.branchName ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">🌿 ${escapeHtml(m.branchName)}</span>` : ''}
                                 ${renderDeceasedBadge(m, false)}
                             </div>
                             <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(m.role || 'Anggota Keluarga')}${m.city ? ` • <strong>${escapeHtml(m.city)}</strong>` : ''}${m.birthDate ? ` • Lahir ${formatBirthDateIndo(m.birthDate)}` : ''}</p>
@@ -6080,9 +7062,10 @@
                         <button type="button" onclick="filterTreeByBranch('${m.id}')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
                             <i class="fa-solid fa-code-branch mr-1"></i>Jalur Ini
                         </button>
+                        ${canEditNode ? `
                         <button type="button" onclick="openUserManagementModal(false); editManagedUser('${m.id}')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold transition">
                             <i class="fa-solid fa-pen mr-1"></i>Edit
-                        </button>
+                        </button>` : ''}
                         <button type="button" onclick="closeTreeNodePanel()" class="w-8 h-8 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center text-xs transition" title="Tutup detail">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
@@ -6094,6 +7077,7 @@
         function renderFamilyTreeGraph(genFilter = 'all', branchFilter = 'all') {
             const stage = document.getElementById('familyTreeGraphStage');
             const zoomLabel = document.getElementById('treeGraphZoomLabel');
+            const summaryBadge = document.getElementById('treeInfographicSummary');
             if (!stage) return;
 
             if (zoomLabel) zoomLabel.innerText = `${Math.round(treeGraphZoom * 100)}%`;
@@ -6101,6 +7085,8 @@
             const layout = buildFamilyGraphLayout(familyMembers, {
                 genFilter,
                 branchFilter,
+                lineageRootId: selectedLineageRootId,
+                collapsedUnitIds: Array.from(collapsedUnitIds),
                 nodeWidth: 218,
                 nodeHeight: 118,
                 spouseGap: 38,
@@ -6109,6 +7095,15 @@
                 padding: 46
             });
 
+            lastCollapsibleUnitIds = layout.collapsibleUnitIds || [];
+            if (summaryBadge) {
+                const totalCount = layout.totalInLineage || layout.nodes.length;
+                const shownCount = layout.nodes.length;
+                summaryBadge.innerText = layout.hiddenByGroupCount > 0
+                    ? `${shownCount}/${totalCount} Tampil (${layout.hiddenByGroupCount} diringkas)`
+                    : `${shownCount} Anggota`;
+            }
+
             if (!layout.nodes.length) {
                 stage.style.width = '100%';
                 stage.style.height = '240px';
@@ -6116,7 +7111,7 @@
                     <div class="flex flex-col items-center justify-center h-[240px] text-center p-6 text-slate-400">
                         <i class="fa-solid fa-diagram-project text-2xl mb-2 text-slate-300"></i>
                         <p class="text-xs font-bold text-slate-500">Tidak ada anggota pada filter generasi / jalur ini.</p>
-                        <button type="button" onclick="filterTreeByGen('all'); filterTreeByBranch('all')" class="mt-2 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition">Tampilkan Semua</button>
+                        <button type="button" onclick="selectLineageBranch('all'); filterTreeByGen('all'); filterTreeByBranch('all')" class="mt-2 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition">Tampilkan Semua</button>
                     </div>
                 `;
                 return;
@@ -6182,7 +7177,7 @@
                                     <span class="text-[9px] font-extrabold text-slate-400">${isMe ? 'Anda' : `Gen ${node.gen}`}</span>
                                 </div>
                                 <p class="font-display font-bold text-xs text-slate-800 truncate mt-1">${escapeHtml(m.name)} ${bdayToday ? '🎂' : ''}</p>
-                                <p class="text-[10px] text-slate-500 truncate">${escapeHtml(m.role)}</p>
+                                <p class="text-[10px] text-slate-500 truncate">${escapeHtml(m.branchName || m.role)}</p>
                             </div>
                         </div>
                         <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200/70 text-[10px]">
@@ -6193,6 +7188,17 @@
                 `;
             }).join('');
 
+            const unitPillsHtml = (layout.unitPillAnchors || []).map((pill) => `
+                <button type="button"
+                    onclick="event.stopPropagation(); toggleTreeUnitCollapse('${pill.unitId}')"
+                    style="left:${pill.x}px; top:${pill.y}px; transform:translate(-50%, -50%);"
+                    class="absolute z-10 px-2 py-0.5 rounded-full text-[9px] font-extrabold border shadow-2xs transition flex items-center gap-1 whitespace-nowrap ${pill.isCollapsed ? 'bg-amber-500 text-white border-amber-600 hover:bg-amber-600' : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'}"
+                    title="${pill.isCollapsed ? 'Buka cabang keturunan (Ungroup)' : 'Ringkas cabang keturunan (Group)'}">
+                    <i class="fa-solid ${pill.isCollapsed ? 'fa-expand' : 'fa-compress'} text-[8px]"></i>
+                    <span>${pill.isCollapsed ? `Ungroup (+${pill.descendantCount})` : `Group (${pill.descendantCount})`}</span>
+                </button>
+            `).join('');
+
             stage.innerHTML = `
                 <div style="width:${layout.width}px; height:${layout.height}px; transform:scale(${treeGraphZoom}); transform-origin:top left;" class="relative">
                     ${genBandsHtml}
@@ -6200,6 +7206,7 @@
                         ${edgesSvgHtml}
                     </svg>
                     ${nodesHtml}
+                    ${unitPillsHtml}
                 </div>
             `;
             renderTreeSelectedNodePanel();
@@ -6211,7 +7218,17 @@
             const canvas = document.getElementById('familyTreeCanvas');
             if (!canvas) return;
 
-            const maxGen = familyMembers.length ? Math.max(...familyMembers.map(m => m.gen)) : 1;
+            let scopedMembers = [...familyMembers];
+            if (selectedLineageRootId !== 'all') {
+                const branches = extractLineageBranches(familyMembers);
+                const chosen = branches.find((b) => b.branchId === selectedLineageRootId);
+                if (chosen) {
+                    const keepSet = new Set(chosen.memberIds);
+                    scopedMembers = scopedMembers.filter((m) => keepSet.has(m.id));
+                }
+            }
+
+            const maxGen = scopedMembers.length ? Math.max(...scopedMembers.map(m => m.gen)) : 1;
             const genColors = [
                 'bg-gradient-to-r from-amber-500 to-orange-500',
                 'bg-gradient-to-r from-indigo-600 to-violet-600',
@@ -6233,7 +7250,7 @@
             const filteredGens = genFilter === 'all' ? generations : generations.filter(g => String(g.gen) === String(genFilter));
 
             canvas.innerHTML = filteredGens.map(g => {
-                let members = familyMembers.filter(m => m.gen === g.gen);
+                let members = scopedMembers.filter(m => m.gen === g.gen);
                 if (branchFilter !== 'all') {
                     members = members.filter(m => m.id === branchFilter || m.relatedId === branchFilter);
                 }
@@ -8145,6 +9162,16 @@
                     });
                 } catch (e) {}
             }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            const lb = document.getElementById('photoLightboxModal');
+            if (!lb || lb.classList.contains('hidden')) return;
+            if (e.key === 'Escape') closePhotoLightbox();
+            else if (e.key === 'ArrowLeft') stepPhotoLightbox(-1);
+            else if (e.key === 'ArrowRight') stepPhotoLightbox(1);
+            else if (e.key === '+' || e.key === '=') adjustLightboxZoom(0.25);
+            else if (e.key === '-') adjustLightboxZoom(-0.25);
         });
 
         window.addEventListener('DOMContentLoaded', () => {
