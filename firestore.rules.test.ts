@@ -17,4 +17,7 @@ export const dirtyDozenPayloads = [
   { name: 'Non-admin editing or deleting other /family_members', path: '/family_members/m2', auth: { uid: 'u1', email_verified: true }, data: { name: 'Hacked' }, expected: 'PERMISSION_DENIED' },
   { name: 'Non-admin modifying /family_meta menu settings', path: '/family_meta/settings', auth: { uid: 'u1', email_verified: true }, data: { showUserMenu: false }, expected: 'PERMISSION_DENIED' },
   { name: 'Orphaned donation entry or non-owner delete', path: '/family_donation_entries/de99', data: { donationId: 'missing_id' }, expected: 'PERMISSION_DENIED' },
+  { name: 'Tampering text alongside readBy update on /family_chats', path: '/family_chats/c1', auth: { uid: 'u1', email_verified: true }, data: { readBy: ['m2'], text: 'edited' }, expected: 'PERMISSION_DENIED' },
+  { name: 'Oversized readBy array (>200 items) on /family_chats', path: '/family_chats/c1', data: { readBy: Array(210).fill('m1') }, expected: 'PERMISSION_DENIED' },
+  { name: 'Invalid element type in readBy array on /family_chats', path: '/family_chats/c1', data: { readBy: [123] }, expected: 'PERMISSION_DENIED' },
 ];

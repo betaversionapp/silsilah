@@ -1109,7 +1109,28 @@ function extractItemTimestampMs(item) {
   return 0;
 }
 
-function mergeCollectionItems(existingList, incomingList, deletedMap) {
+function normalizeReadByList(arr, fallbackSenderId) {
+  const out = [];
+  const seen = new Set();
+  if (fallbackSenderId) {
+    const s = String(fallbackSenderId).trim().slice(0, 128);
+    if (s && !seen.has(s)) {
+      seen.add(s);
+      out.push(s);
+    }
+  }
+  (Array.isArray(arr) ? arr : []).forEach((v) => {
+    if (typeof v !== 'string') return;
+    const s = v.trim().slice(0, 128);
+    if (s && !seen.has(s) && out.length < 200) {
+      seen.add(s);
+      out.push(s);
+    }
+  });
+  return out;
+}
+
+function mergeCollectionItems(existingList, incomingList, deletedMap, colName = '') {
   const map = new Map();
   (existingList || []).forEach((item) => {
     if (item && item.id && !deletedMap[item.id]) {
@@ -1125,11 +1146,33 @@ function mergeCollectionItems(existingList, incomingList, deletedMap) {
     if (delAt && inTs <= delAt) return;
     const prev = map.get(id);
     if (!prev) {
-      map.set(id, item);
+      if (colName === 'chats') {
+        const nextChat = {
+          ...item,
+          readBy: normalizeReadByList(item.readBy, item.senderId),
+        };
+        map.set(id, nextChat);
+      } else {
+        map.set(id, item);
+      }
       changed = true;
     } else {
       const prevTs = extractItemTimestampMs(prev);
-      if (inTs >= prevTs && JSON.stringify(prev) !== JSON.stringify(item)) {
+      if (colName === 'chats') {
+        const prevReadBy = normalizeReadByList(prev.readBy, prev.senderId);
+        const inReadBy = normalizeReadByList(item.readBy, item.senderId);
+        const unionReadBy = normalizeReadByList([...prevReadBy, ...inReadBy], prev.senderId || item.senderId);
+        const readByExpanded = unionReadBy.length !== prevReadBy.length || unionReadBy.some((idVal, idx) => prevReadBy[idx] !== idVal);
+        const base = inTs >= prevTs ? { ...prev, ...item } : { ...prev };
+        base.readBy = unionReadBy;
+        if (readByExpanded && !(typeof base.updatedAtMs === 'number' && base.updatedAtMs > prevTs)) {
+          base.updatedAtMs = Math.max(prevTs, inTs, Date.now());
+        }
+        if (readByExpanded || (inTs >= prevTs && JSON.stringify(prev) !== JSON.stringify(base))) {
+          map.set(id, base);
+          changed = true;
+        }
+      } else if (inTs >= prevTs && JSON.stringify(prev) !== JSON.stringify(item)) {
         map.set(id, item);
         changed = true;
       }
@@ -1260,18 +1303,23 @@ app.post('/api/family-state', async (req, res) => {
     if (!Array.isArray(body[col])) return;
     let incomingCol = body[col];
     if (col === 'members' && !session.isAdmin) {
-      // Prevent privilege/verification self-escalation on own profile sync
+      // Prevent privilege/verification/tree-relation tampering on own profile sync
       incomingCol = incomingCol.map((m) => {
         const dir = memberDirectory.get(m.id);
+        const existingRelay = (familyStateRelay.members || []).find((x) => x && x.id === m.id);
         return {
           ...m,
+          relationType: existingRelay ? existingRelay.relationType : (m.relationType || 'child'),
+          relatedId: existingRelay ? existingRelay.relatedId : (m.relatedId || null),
+          branchName: existingRelay ? (existingRelay.branchName || '') : (m.branchName || ''),
+          gen: existingRelay ? (existingRelay.gen || m.gen || 2) : (m.gen || 2),
           verified: dir ? Boolean(dir.verified) : false,
           verificationMethod: dir ? (dir.verificationMethod || 'pending_verification') : 'pending_verification',
         };
       });
     }
     const delMap = (familyStateRelay.deletedIds && familyStateRelay.deletedIds[col]) || {};
-    const { merged, changed: colChanged } = mergeCollectionItems(familyStateRelay[col], incomingCol, delMap);
+    const { merged, changed: colChanged } = mergeCollectionItems(familyStateRelay[col], incomingCol, delMap, col);
     if (colChanged) {
       familyStateRelay[col] = merged;
       changed = true;

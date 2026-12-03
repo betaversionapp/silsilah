@@ -95,8 +95,11 @@
         "avatar": { "type": "string", "maxLength": 500000 },
         "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "time": { "type": "string", "maxLength": 20 },
+        "readBy": { "type": "array" },
         "createdAtMs": { "type": "number" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "updatedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ownerUid", "visibility", "channelType", "targetId", "senderId", "sender", "text", "time", "createdAt"]
     },

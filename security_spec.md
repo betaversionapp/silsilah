@@ -8,6 +8,7 @@
 5. Passwords for per-user login are never stored in Firestore or client storage; they are hashed server-side with per-user salt via `crypto.scryptSync` and verified via `crypto.timingSafeEqual`.
 6. Donation contribution entries (`/family_donation_entries`) must reference an existing `/family_donations/{donationId}` document (`exists()`), enforce minimum amount (`>= 1000`), and are immutable after creation (`update: false`).
 7. Role-Based Access Control (RBAC): only the Super Admin (`opixspy@gmail.com` / `/admins/{uid}`) may add/edit/delete arbitrary `/family_members` records, verify accounts (`verified: true`), or mutate shared `/family_meta` menu visibility settings. Regular users may only update their own owned profile fields without modifying `verified` or `verificationMethod`.
+8. Chat read receipts (`/family_chats`): verified family members may only append read receipts (`readBy`, `updatedAtMs`, `updatedAt`) on existing messages; `ownerUid`, `channelType`, `targetId`, `senderId`, `text`, and `createdAt` remain immutable, and `readBy` is bounded to `<= 200` string entries.
 
 ## Dirty Dozen Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read/write to `/users/uid1`.
@@ -20,6 +21,7 @@
 8. Non-admin updating `/family_meta/{docId}` shared menu configuration.
 9. Client-forged `createdAt` timestamp (not equal to `request.time`).
 10. Oversized string (`name` > 100 chars or `text` > 2000 chars) on `/family_chats`.
-11. Unbounded array (`memberIds` > 100 items on `/family_custom_groups`, `wallets` > 15 items on `/family_donations`).
+11. Unbounded array (`memberIds` > 100 items on `/family_custom_groups`, `wallets` > 15 items on `/family_donations`, `readBy` > 200 items on `/family_chats`).
 12. Invalid `deceasedTitle` (`"Wafat"` instead of `""`, `"Almarhum"`, `"Almarhumah"`) or invalid `gender` (`"Unknown"` instead of `""`, `"Laki-laki"`, `"Perempuan"`) on `/family_members/{id}`.
 13. Orphaned `/family_donation_entries` referencing a non-existent `donationId`, or non-owner deleting another user's `/family_posts` or `/family_donations`.
+14. Non-admin mutating `text` or `senderId` on `/family_chats/{chatId}` during a `readBy` update, or supplying non-string element in `readBy`.

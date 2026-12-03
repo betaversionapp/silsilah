@@ -105,7 +105,7 @@ service cloud.firestore {
 
     function isValidFamilyChat(data) {
       return data.keys().hasAll(['id', 'ownerUid', 'visibility', 'channelType', 'targetId', 'senderId', 'sender', 'text', 'time', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'ownerUid', 'visibility', 'channelType', 'targetId', 'senderId', 'sender', 'avatar', 'text', 'time', 'createdAtMs', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'visibility', 'channelType', 'targetId', 'senderId', 'sender', 'avatar', 'text', 'time', 'readBy', 'createdAtMs', 'updatedAtMs', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
         data.visibility == 'family' &&
@@ -116,8 +116,11 @@ service cloud.firestore {
         (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500000)) &&
         data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
         data.time is string && data.time.size() <= 20 &&
+        (!('readBy' in data) || (data.readBy is list && data.readBy.size() <= 200 && (data.readBy.size() == 0 || data.readBy[0] is string))) &&
         (!('createdAtMs' in data) || data.createdAtMs is number) &&
-        data.createdAt is timestamp;
+        (!('updatedAtMs' in data) || data.updatedAtMs is number) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidFamilyEvent(data) {
@@ -320,8 +323,22 @@ service cloud.firestore {
         isValidFamilyChat(incoming()) &&
         incoming().id == chatId &&
         incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time;
-      allow update: if false;
+        incoming().createdAt == request.time &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isVerifiedUser() && isValidId(chatId) &&
+        isValidFamilyChat(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().channelType == existing().channelType &&
+        incoming().targetId == existing().targetId &&
+        incoming().senderId == existing().senderId &&
+        incoming().text == existing().text &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'updatedAtMs', 'updatedAt'])
+        );
       allow delete: if isVerifiedUser() && isValidId(chatId) && (isAdmin() || existing().ownerUid == request.auth.uid);
     }
 
