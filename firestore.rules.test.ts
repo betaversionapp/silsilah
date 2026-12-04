@@ -20,4 +20,5 @@ export const dirtyDozenPayloads = [
   { name: 'Tampering text alongside readBy update on /family_chats', path: '/family_chats/c1', auth: { uid: 'u1', email_verified: true }, data: { readBy: ['m2'], text: 'edited' }, expected: 'PERMISSION_DENIED' },
   { name: 'Oversized readBy array (>200 items) on /family_chats', path: '/family_chats/c1', data: { readBy: Array(210).fill('m1') }, expected: 'PERMISSION_DENIED' },
   { name: 'Invalid element type in readBy array on /family_chats', path: '/family_chats/c1', data: { readBy: [123] }, expected: 'PERMISSION_DENIED' },
+  { name: 'Username account attempting admin settings mutation on /family_meta/settings', path: '/family_meta/settings', auth: { uid: 'u2', email: 'taufik@keluargakita.local', email_verified: false }, data: { showUserMenu: false }, expected: 'PERMISSION_DENIED' },
 ];

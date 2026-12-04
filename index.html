@@ -2017,6 +2017,9 @@
             createUserWithEmailAndPassword,
             sendEmailVerification,
             updateProfile,
+            updatePassword,
+            EmailAuthProvider,
+            reauthenticateWithCredential,
             RecaptchaVerifier,
             signInWithPhoneNumber,
             signOut,
@@ -2038,6 +2041,8 @@
         import {
             normalizeGender,
             getGenderMeta,
+            toUsernameAuthEmail,
+            isSyntheticUsernameEmail,
             computeFamilyGenerations,
             buildUserSidebarSilsilah,
             buildFamilyGraphLayout,
@@ -2139,7 +2144,7 @@
         }
 
         function isVerifiedFirebaseUser(user) {
-            return Boolean(user && (user.emailVerified || user.phoneNumber));
+            return Boolean(user && (user.emailVerified || user.phoneNumber || isSyntheticUsernameEmail(user.email)));
         }
 
         function escapeHtml(str) {
@@ -2820,7 +2825,7 @@
                     provider: providerName,
                     updatedAt: serverTimestamp()
                 };
-                if (user.email) payload.email = user.email;
+                if (user.email && !isSyntheticUsernameEmail(user.email)) payload.email = user.email;
                 if (user.phoneNumber) payload.phone = user.phoneNumber;
                 if (!snap.exists()) {
                     await setDoc(userRef, {
@@ -3489,8 +3494,11 @@
                         if (!syncedViaServer) {
                             // Pure Firebase Auth + Firestore mode (e.g., GitHub Pages static hosting)
                             const cleanEmail = String(user.email || '').trim().toLowerCase();
+                            const isUsernameAuth = isSyntheticUsernameEmail(cleanEmail);
+                            const unameFromAuthEmail = isUsernameAuth ? normalizeUsernameClient(cleanEmail.split('@')[0]) : '';
+                            const publicCleanEmail = isUsernameAuth ? '' : cleanEmail;
                             const cleanPhone = user.phoneNumber || '';
-                            const isSuperAdmin = Boolean(user.emailVerified && cleanEmail === SUPER_ADMIN_EMAIL);
+                            const isSuperAdmin = Boolean(user.emailVerified && publicCleanEmail === SUPER_ADMIN_EMAIL);
 
                             // Load existing Firestore members & user link first so we match accurately before onSnapshot fires
                             let linkedMemberIdFromUserDoc = '';
@@ -3537,9 +3545,10 @@
                                 || (isSuperAdmin ? familyMembers.find((m) => m.id === 'm3') : null)
                                 || (preferred ? familyMembers.find((m) => m.id === preferred) : null)
                                 || familyMembers.find((m) =>
-                                    (cleanEmail && m.email && m.email.toLowerCase() === cleanEmail) ||
+                                    (publicCleanEmail && m.email && m.email.toLowerCase() === publicCleanEmail) ||
                                     (cleanPhone && m.phone && m.phone === cleanPhone) ||
-                                    m.ownerUid === user.uid
+                                    m.ownerUid === user.uid ||
+                                    (unameFromAuthEmail && normalizeUsernameClient(m.username || m.name) === unameFromAuthEmail)
                                 );
 
                             let isBrandNewFsMember = false;
@@ -3553,7 +3562,7 @@
                                     } catch (e) {}
                                 }
                                 const newId = 'fb_' + user.uid.slice(0, 12);
-                                const dispName = pendingMeta?.name || user.displayName || (cleanEmail ? cleanEmail.split('@')[0] : `Anggota ${cleanPhone.slice(-4)}`);
+                                const dispName = pendingMeta?.name || user.displayName || (unameFromAuthEmail ? unameFromAuthEmail : (publicCleanEmail ? publicCleanEmail.split('@')[0] : `Anggota ${cleanPhone.slice(-4)}`));
                                 const g = normalizeGender(pendingMeta?.gender || '', dispName);
                                 const relType = pendingMeta?.relationType || 'child';
                                 const relId = relType === 'root' ? null : (pendingMeta?.relatedId || familyMembers[0]?.id || null);
@@ -3561,7 +3570,7 @@
                                     id: newId,
                                     ownerUid: user.uid,
                                     name: dispName,
-                                    username: normalizeUsernameClient(pendingMeta?.username || dispName) || newId,
+                                    username: normalizeUsernameClient(pendingMeta?.username || unameFromAuthEmail || dispName) || newId,
                                     gender: g,
                                     gen: 2,
                                     role: 'Anggota Keluarga',
@@ -3574,7 +3583,7 @@
                                     relatedId: relId,
                                     branchName: relType === 'root' ? (pendingMeta?.branchName || '') : '',
                                     verified: isSuperAdmin,
-                                    verificationMethod: isSuperAdmin ? 'admin' : (cleanPhone ? 'phone' : 'email'),
+                                    verificationMethod: isSuperAdmin ? 'admin' : (cleanPhone ? 'phone' : (isUsernameAuth ? 'password' : 'email')),
                                     avatar: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(dispName)}&backgroundColor=${g === 'Perempuan' ? 'ffd5dc' : 'b6e3f4'}`,
                                     online: true,
                                     updatedAtMs: Date.now()
@@ -3587,13 +3596,13 @@
                             }
 
                             const hasPasswordProvider = (user.providerData || []).some((p) => p.providerId === 'password');
-                            const authMethodLabel = cleanPhone ? 'phone' : (hasPasswordProvider ? 'email' : 'google');
+                            const authMethodLabel = cleanPhone ? 'phone' : (hasPasswordProvider ? 'password' : 'google');
                             authSessionState = {
                                 authenticated: true,
                                 memberId: matched.id,
                                 authMethod: authMethodLabel,
                                 isAdmin: isSuperAdmin,
-                                email: user.email || '',
+                                email: publicCleanEmail,
                                 phone: cleanPhone
                             };
                             currentUser = matched;
@@ -3624,7 +3633,7 @@
                         const hasPasswordProvider = (user.providerData || []).some((p) => p.providerId === 'password');
                         const viaLabel = user.phoneNumber
                             ? 'OTP HP'
-                            : (authSessionState.isAdmin ? 'Super Admin' : (hasPasswordProvider ? 'Email' : 'Google / Cloud'));
+                            : (authSessionState.isAdmin ? 'Super Admin' : (isSyntheticUsernameEmail(user.email) ? 'Username' : (hasPasswordProvider ? 'Email' : 'Google / Cloud')));
                         showToast(`Masuk (${viaLabel}) sebagai ${currentUser.name}`, { force: true });
                     } else {
                         authUser = null;
@@ -6107,7 +6116,7 @@
             const pwdLabel = document.getElementById('loginPasswordLabel');
             const submitBtn = document.getElementById('loginPasswordSubmitBtn');
 
-            if (!member) {
+            if (!member || !isBackendApiAvailable) {
                 if (hiddenId) hiddenId.value = '';
                 if (confirmWrap) confirmWrap.classList.add('hidden');
                 if (pwdLabel) pwdLabel.innerText = 'Password';
@@ -6324,7 +6333,7 @@
                     }
                 }
 
-                // Static hosting fallback (e.g. GitHub Pages): use Firebase Email Verification or Phone OTP
+                // Cloud/Static hosting fallback via Firebase Auth (Email, Username, or Phone OTP)
                 if (validation.data.email && auth) {
                     try {
                         localStorage.setItem(`keluargakita_pending_signup_${validation.data.email}`, JSON.stringify({
@@ -6337,7 +6346,7 @@
                         }));
                     } catch (e) {}
                     const cred = await createUserWithEmailAndPassword(auth, validation.data.email, password);
-                    await updateProfile(cred.user, { displayName: validation.data.name });
+                    await updateProfile(cred.user, { displayName: validation.data.name }).catch(() => {});
                     await sendEmailVerification(cred.user).catch(() => {});
                     await signOut(auth).catch(() => {});
                     switchAuthTab('password');
@@ -6350,14 +6359,38 @@
                     const phoneInp = document.getElementById('phoneOtpNumberInput');
                     if (phoneInp) phoneInp.value = validation.data.phone;
                     switchAuthTab('phone');
-                    showAuthModalError('Pada mode static hosting, lanjutkan verifikasi dengan Kirim Kode OTP HP.');
+                    showAuthModalError('Lanjutkan verifikasi nomor HP dengan klik Kirim Kode OTP.');
                     return;
                 }
-                showAuthModalError('Pada hosting GitHub Pages tidak ada server lokal untuk username saja. Daftarkan menggunakan Email aktif, tombol Google, atau OTP HP.');
+                if (validation.data.username && auth) {
+                    const usernameAuthEmail = toUsernameAuthEmail(validation.data.username);
+                    if (!usernameAuthEmail) {
+                        showAuthModalError('Username minimal 3 karakter (huruf, angka, titik, atau underscore).');
+                        return;
+                    }
+                    try {
+                        localStorage.setItem(`keluargakita_pending_signup_${usernameAuthEmail}`, JSON.stringify({
+                            name: validation.data.name,
+                            username: validation.data.username,
+                            gender: validation.data.gender,
+                            relationType: validation.data.relationType,
+                            relatedId: validation.data.relatedId,
+                            branchName: validation.data.branchName
+                        }));
+                    } catch (e) {}
+                    const cred = await createUserWithEmailAndPassword(auth, usernameAuthEmail, password);
+                    await updateProfile(cred.user, { displayName: validation.data.name }).catch(() => {});
+                    closeModal('authLoginModal');
+                    return;
+                }
+                showAuthModalError('Layanan autentikasi cloud belum siap. Muat ulang halaman lalu coba kembali.');
             } catch (err) {
                 const code = err?.code || '';
                 if (code === 'auth/email-already-in-use') {
-                    showAuthModalError('Email sudah terdaftar di Firebase Auth. Silakan pindah ke tab Masuk dengan email & password Anda (atau tombol Google).');
+                    const isEmailSignup = identifier.includes('@');
+                    showAuthModalError(isEmailSignup
+                        ? 'Email sudah terdaftar. Silakan pindah ke tab Masuk dengan email & password Anda (atau tombol Google).'
+                        : `Username "@${normalizeUsernameClient(identifier)}" sudah terdaftar. Silakan pindah ke tab Masuk dengan username & password tersebut.`);
                 } else if (code === 'auth/operation-not-allowed') {
                     showAuthDomainSetupNotice();
                     showAuthModalError('Provider Email/Password belum diaktifkan di Firebase Console → Authentication → Sign-in method.');
@@ -6393,6 +6426,9 @@
                 showAuthModalError('Password wajib diisi minimal 6 karakter.');
                 return;
             }
+
+            const submitBtn = document.getElementById('loginPasswordSubmitBtn');
+            if (submitBtn) submitBtn.disabled = true;
 
             try {
                 if (isBackendApiAvailable) {
@@ -6441,27 +6477,41 @@
                     }
                 }
 
-                // Static GitHub Pages fallback via Firebase Email/Password
+                // Cloud/Static hosting fallback via Firebase Auth (Email, Username, or Phone OTP)
                 if (identifier.includes('@') && auth) {
-                    const cred = await signInWithEmailAndPassword(auth, identifier, password);
-                    await cred.user.reload().catch(() => {});
-                    if (!cred.user.emailVerified) {
-                        await sendEmailVerification(cred.user).catch(() => {});
-                        await signOut(auth).catch(() => {});
-                        showAuthModalError('Email Anda belum diverifikasi. Link verifikasi telah dikirim ulang — silakan cek kotak masuk/Spam lalu coba Masuk kembali.');
-                        return;
+                    const cleanEmailInput = identifier.toLowerCase();
+                    const cred = await signInWithEmailAndPassword(auth, cleanEmailInput, password);
+                    if (!isSyntheticUsernameEmail(cleanEmailInput)) {
+                        await cred.user.reload().catch(() => {});
+                        if (!cred.user.emailVerified) {
+                            await sendEmailVerification(cred.user).catch(() => {});
+                            await signOut(auth).catch(() => {});
+                            showAuthModalError('Email Anda belum diverifikasi. Link verifikasi telah dikirim ulang — silakan cek kotak masuk/Spam lalu coba Masuk kembali.');
+                            return;
+                        }
                     }
                     closeModal('authLoginModal');
                     return;
                 }
-                if (/^[+\d\s().-]{8,20}$/.test(identifier)) {
+                if (/^[+\d\s().-]{7,20}$/.test(identifier) && identifier.replace(/[^0-9]/g, '').length >= 8) {
                     const phoneInp = document.getElementById('phoneOtpNumberInput');
                     if (phoneInp) phoneInp.value = identifier;
                     switchAuthTab('phone');
-                    showAuthModalError('Pada mode static hosting, lanjutkan verifikasi dengan Kirim Kode OTP HP.');
+                    showAuthModalError('Lanjutkan verifikasi nomor HP dengan klik Kirim Kode OTP.');
                     return;
                 }
-                showAuthModalError(`Hosting statis (${window.location.hostname}) tidak menjalankan server lokal untuk login username "${identifier}". Masukkan Email Anda, atau gunakan tombol Google / OTP HP.`);
+                if (auth) {
+                    const uname = normalizeUsernameClient(identifier);
+                    const usernameAuthEmail = toUsernameAuthEmail(uname);
+                    if (!usernameAuthEmail) {
+                        showAuthModalError('Username minimal 3 karakter (huruf, angka, titik, atau underscore).');
+                        return;
+                    }
+                    await signInWithEmailAndPassword(auth, usernameAuthEmail, password);
+                    closeModal('authLoginModal');
+                    return;
+                }
+                showAuthModalError('Layanan autentikasi cloud belum siap. Muat ulang halaman lalu coba kembali.');
             } catch (err) {
                 const code = err?.code || '';
                 if (code === 'auth/operation-not-allowed') {
@@ -6471,12 +6521,17 @@
                     showAuthDomainSetupNotice();
                     showAuthModalError(`Domain "${window.location.hostname}" belum ditambahkan di Firebase Authentication → Authorized domains.`);
                 } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-                    showAuthModalError('Email/password belum terdaftar di Firebase Auth atau salah. Silakan daftar baru dengan email tersebut di tab Daftar Baru, atau login lewat Google / OTP HP.');
+                    const isEmailLogin = identifier.includes('@');
+                    showAuthModalError(isEmailLogin
+                        ? 'Email belum terdaftar atau password salah. Silakan daftar baru di tab Daftar Baru, atau login lewat Google / OTP HP.'
+                        : `Username "@${normalizeUsernameClient(identifier)}" belum terdaftar di cloud atau password salah. Jika baru pertama kali login di perangkat ini, silakan daftar di tab "Daftar Baru" atau masuk via Google / OTP HP.`);
                 } else if (code === 'auth/too-many-requests') {
                     showAuthModalError('Terlalu banyak percobaan login. Tunggu beberapa saat lalu coba kembali.');
                 } else {
                     showAuthModalError(err?.message || 'Terjadi kesalahan koneksi ke server autentikasi.');
                 }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
             }
         };
 
@@ -6754,7 +6809,27 @@
             }
 
             if (!isBackendApiAvailable) {
-                errBox.innerText = 'Pengaturan password lokal tidak tersedia pada static hosting.';
+                const isSelf = targetMemberId === authSessionState.memberId;
+                const hasPwdProvider = Boolean(auth?.currentUser?.email && (auth.currentUser.providerData || []).some((p) => p.providerId === 'password'));
+                if (isSelf && hasPwdProvider) {
+                    try {
+                        if (needCurrent) {
+                            const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+                            await reauthenticateWithCredential(auth.currentUser, cred);
+                        }
+                        await updatePassword(auth.currentUser, newPassword);
+                        closeModal('changePasswordModal');
+                        showToast('Password berhasil diperbarui!', { force: true });
+                        return;
+                    } catch (err) {
+                        errBox.innerText = err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential'
+                            ? 'Password saat ini salah.'
+                            : (err?.message || 'Gagal memperbarui password akun.');
+                        errBox.classList.remove('hidden');
+                        return;
+                    }
+                }
+                errBox.innerText = 'Ganti password pada mode hosting statis hanya tersedia untuk akun username/email milik Anda sendiri.';
                 errBox.classList.remove('hidden');
                 return;
             }

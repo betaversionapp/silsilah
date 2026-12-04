@@ -2,7 +2,7 @@
 
 ## Data Invariants
 1. Private PII (`email`, `phone`) is strictly isolated in `/users/{userId}` and readable/writable only by the owning UID (`request.auth.uid == userId`) or an admin (`opixspy@gmail.com`).
-2. Shared family collections (`/family_members`, `/family_posts`, `/family_chats`, `/family_events`, `/family_statuses`, `/family_custom_groups`, `/family_meta`, `/family_donations`, `/family_donation_entries`) require verified Firebase authentication (`email_verified == true` or `phone_number != null`) and enforce strict field allowlists, size bounds, and `visibility == 'family'`.
+2. Shared family collections (`/family_members`, `/family_posts`, `/family_chats`, `/family_events`, `/family_statuses`, `/family_custom_groups`, `/family_meta`, `/family_donations`, `/family_donation_entries`) require verified Firebase authentication (`email_verified == true`, `phone_number != null`, or password-provider account scoped exclusively to `@keluargakita.local` which never grants admin privileges) and enforce strict field allowlists, size bounds, and `visibility == 'family'`.
 3. `ownerUid` and `createdAt` are immutable after creation; `createdAt` and `updatedAt` must match `request.time`.
 4. Document IDs must match `^[a-zA-Z0-9_-]+$` and be <= 128 chars.
 5. Passwords for per-user login are never stored in Firestore or client storage; they are hashed server-side with per-user salt via `crypto.scryptSync` and verified via `crypto.timingSafeEqual`.

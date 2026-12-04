@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   normalizeGender,
   getGenderMeta,
+  toUsernameAuthEmail,
+  isSyntheticUsernameEmail,
   isLikelyFakeAccount,
   validateSignupInput,
   computeFamilyGenerations,
@@ -238,6 +240,16 @@ test('validateSignupInput allows minimal 2-field signup and blocks fake/spam acc
   const rejectedFake = validateSignupInput({ identifier: 'bot99', password: 'secret123' }, existing);
   assert.equal(rejectedFake.ok, false);
   assert.equal(rejectedFake.error, 'SUSPECTED_FAKE_ACCOUNT');
+
+  // Synthetic username-auth email mapping for static hosting Firebase Auth
+  assert.equal(toUsernameAuthEmail('@Taufik'), 'taufik@keluargakita.local');
+  assert.equal(toUsernameAuthEmail('ab'), '');
+  assert.equal(isSyntheticUsernameEmail('taufik@keluargakita.local'), true);
+  assert.equal(isSyntheticUsernameEmail('taufik@gmail.com'), false);
+
+  const reservedEmail = validateSignupInput({ identifier: 'taufik@keluargakita.local', password: 'secret123' }, existing);
+  assert.equal(reservedEmail.ok, false);
+  assert.equal(reservedEmail.error, 'RESERVED_EMAIL_DOMAIN');
 });
 
 test('extractLineageBranches separates independent lineages and buildFamilyGraphLayout supports Group/Ungroup', () => {

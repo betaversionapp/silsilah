@@ -1,12 +1,23 @@
 // Shared pure helpers for gender metadata, signup validation, and genealogy graph layout.
 // Imported by browser (index.html), server (server.js), and unit tests (tests/family-graph.test.mjs).
 
+export const USERNAME_AUTH_DOMAIN = 'keluargakita.local';
+
 export function normalizeUsername(raw) {
   return String(raw || '')
     .trim()
     .toLowerCase()
     .replace(/^@+/, '')
     .replace(/[^a-z0-9._-]/g, '');
+}
+
+export function toUsernameAuthEmail(username) {
+  const clean = normalizeUsername(username);
+  return clean && clean.length >= 3 ? `${clean}@${USERNAME_AUTH_DOMAIN}` : '';
+}
+
+export function isSyntheticUsernameEmail(email) {
+  return /^[a-z0-9._-]{3,64}@keluargakita\.local$/i.test(String(email || '').trim());
 }
 
 export function normalizeEmail(raw) {
@@ -205,6 +216,14 @@ export function validateSignupInput(payload = {}, existingDirectory = []) {
     email = normalizeEmail(rawEmail);
     if (!email) {
       return { ok: false, status: 400, error: 'INVALID_EMAIL', message: 'Format email tidak valid.' };
+    }
+    if (isSyntheticUsernameEmail(email)) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'RESERVED_EMAIL_DOMAIN',
+        message: 'Domain @keluargakita.local khusus akun username. Masukkan username saja tanpa "@".',
+      };
     }
   }
 
