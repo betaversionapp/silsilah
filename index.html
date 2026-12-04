@@ -437,12 +437,16 @@
                                     <button type="button" onclick="adjustTreeGraphZoom(0.15)" class="w-7 h-7 rounded-lg bg-white hover:bg-[#E7F3FF] text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center transition" title="Perbesar Grafik">
                                         <i class="fa-solid fa-plus text-[10px]"></i>
                                     </button>
+                                    <button type="button" onclick="fitTreeToViewport()" class="px-2 h-7 rounded-lg bg-white hover:bg-[#E7F3FF] text-[#1877F2] border border-slate-200 text-[11px] font-bold transition flex items-center gap-1" title="Sesuaikan ukuran pohon dengan layar">
+                                        <i class="fa-solid fa-maximize text-[10px]"></i>
+                                        <span class="hidden sm:inline">Fit</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
 
-                        <div id="familyTreeGraphScroll" class="w-full overflow-auto rounded-2xl border border-slate-200/80 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:18px_18px] bg-slate-50/70 max-h-[65vh] min-h-[340px] relative">
-                            <div id="familyTreeGraphStage" class="relative origin-top-left transition-transform duration-150"></div>
+                        <div id="familyTreeGraphScroll" class="w-full overflow-auto touch-pan-x touch-pan-y overscroll-contain select-none rounded-2xl border border-slate-200/80 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:18px_18px] bg-slate-50/70 max-h-[65vh] min-h-[340px] relative">
+                            <div id="familyTreeGraphStage" class="relative origin-top-left"></div>
                         </div>
 
                         <div id="treeSelectedNodePanel" class="hidden rounded-2xl border border-blue-200 bg-[#E7F3FF]/70 p-3.5"></div>
@@ -1800,8 +1804,7 @@
                 <form onsubmit="submitPasswordLogin(event)" class="space-y-2.5">
                     <input type="hidden" id="loginSelectedMemberId" value="">
                     <div>
-                        <input type="text" id="loginIdentifierInput" list="loginMemberDatalist" oninput="handleLoginIdentifierInput(this.value)" placeholder="Username, Email, atau No. HP" autocomplete="username" class="w-full bg-[#F0F2F5] border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-[#1877F2]">
-                        <datalist id="loginMemberDatalist"></datalist>
+                        <input type="text" id="loginIdentifierInput" oninput="handleLoginIdentifierInput(this.value)" placeholder="Username, Email, atau No. HP" autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full bg-[#F0F2F5] border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:bg-white focus:ring-2 focus:ring-[#1877F2]">
                     </div>
 
                     <div>
@@ -2437,11 +2440,19 @@
 
         let relayStateVersion = 0;
         let relayPollTimer = null;
+        let relayPollTick = 0;
         let relayEventSource = null;
+        let relaySseReconnectTimer = null;
+        let relayPullInFlight = false;
+        let relayPullPending = false;
         let relayDeletedMap = {};
         let localSettingsUpdatedAtMs = loadLocalSettingsUpdatedAt();
         let lastLocalSettingsSaveAt = 0;
         let relayVisibilityBound = false;
+        let isSyncingFromRelay = false;
+        const firestoreKnownTsMap = {};
+        const firestoreInitialLoadedCols = new Set();
+        const relayLastPushedTsMap = {};
 
         let selectedNewStatusBg = 'from-[#1877F2] via-blue-600 to-sky-500';
         let viewerSlides = [];
@@ -2911,9 +2922,52 @@
         function getRelayItemTs(item) {
             if (!item || typeof item !== 'object') return 0;
             if (typeof item.updatedAtMs === 'number') return item.updatedAtMs;
+            if (item.updatedAt && typeof item.updatedAt.toMillis === 'function') return item.updatedAt.toMillis();
             if (typeof item.createdAtMs === 'number') return item.createdAtMs;
             if (typeof item.createdAt === 'number') return item.createdAt;
+            if (item.createdAt && typeof item.createdAt.toMillis === 'function') return item.createdAt.toMillis();
             return 0;
+        }
+
+        function normalizeFirestoreLoadedDoc(d) {
+            const raw = d.data() || {};
+            const updatedMs = typeof raw.updatedAtMs === 'number'
+                ? raw.updatedAtMs
+                : (raw.updatedAt && typeof raw.updatedAt.toMillis === 'function' ? raw.updatedAt.toMillis() : 0);
+            const createdMs = typeof raw.createdAtMs === 'number'
+                ? raw.createdAtMs
+                : (raw.createdAt && typeof raw.createdAt.toMillis === 'function' ? raw.createdAt.toMillis() : 0);
+            return {
+                id: d.id,
+                ...raw,
+                ...(updatedMs ? { updatedAtMs: updatedMs } : (createdMs ? { updatedAtMs: createdMs } : {})),
+                ...(createdMs ? { createdAtMs: createdMs } : {})
+            };
+        }
+
+        function recordPushedRelayItems(colKey, items = []) {
+            if (!relayLastPushedTsMap[colKey]) relayLastPushedTsMap[colKey] = new Map();
+            (items || []).forEach((it) => {
+                if (it && it.id) {
+                    relayLastPushedTsMap[colKey].set(String(it.id), getRelayItemTs(it));
+                }
+            });
+        }
+
+        function getUnpushedFirestoreItems(colKey, items = []) {
+            if (!relayLastPushedTsMap[colKey]) relayLastPushedTsMap[colKey] = new Map();
+            const pushedMap = relayLastPushedTsMap[colKey];
+            const out = [];
+            (items || []).forEach((it) => {
+                if (!it || !it.id) return;
+                const id = String(it.id);
+                const ts = getRelayItemTs(it);
+                const prevTs = pushedMap.get(id);
+                if (prevTs === undefined || ts > prevTs) {
+                    out.push(it);
+                }
+            });
+            return out;
         }
 
         function mergeClientCollectionById(localArr, serverArr, deletedMapForCol = {}, forceSync = false) {
@@ -2953,10 +3007,126 @@
             return Array.from(map.values());
         }
 
+        async function syncRelayDeltaToFirestore(data) {
+            if (!db || !isCloudReady || !isVerifiedFirebaseUser(authUser) || !data) return;
+            const bridgeSingle = async (colKey, fsCol, items, builder, allowedUpdateFieldsFn) => {
+                if (!firestoreInitialLoadedCols.has(colKey) || !Array.isArray(items) || items.length === 0) return;
+                if (!firestoreKnownTsMap[colKey]) firestoreKnownTsMap[colKey] = {};
+                const known = firestoreKnownTsMap[colKey];
+                const delMap = (data.deletedIds && data.deletedIds[colKey]) || {};
+                for (const item of items) {
+                    if (!item || !item.id) continue;
+                    const id = String(item.id);
+                    const sTs = getRelayItemTs(item);
+                    if (delMap[id] && sTs <= delMap[id]) continue;
+                    const knownTs = known[id];
+                    if (knownTs === undefined) {
+                        if (colKey === 'members' && !authSessionState.isAdmin) continue;
+                        if (colKey === 'donationEntries' && !familyDonations.some((d) => d.id === item.donationId)) continue;
+                        try {
+                            const ref = doc(db, fsCol, id);
+                            const existingSnap = await getDoc(ref);
+                            if (!existingSnap.exists()) {
+                                known[id] = Math.max(sTs, Date.now());
+                                await setDoc(ref, builder(item));
+                            } else {
+                                const exData = existingSnap.data() || {};
+                                const exTs = getRelayItemTs(exData);
+                                known[id] = exTs;
+                            }
+                        } catch (e) {}
+                    } else if (sTs > knownTs + 250) {
+                        const patch = allowedUpdateFieldsFn ? allowedUpdateFieldsFn(item) : null;
+                        if (patch) {
+                            try {
+                                known[id] = sTs;
+                                await updateDoc(doc(db, fsCol, id), patch);
+                            } catch (e) {}
+                        }
+                    }
+                }
+            };
+
+            await bridgeSingle('members', 'family_members', data.members, (m) => buildMemberFirestorePayload(m), (m) => {
+                if (!authSessionState.isAdmin && m.id !== authSessionState.memberId) return null;
+                if (authSessionState.isAdmin) {
+                    return {
+                        name: String(m.name || '').slice(0, 100),
+                        username: normalizeUsernameClient(m.username || m.name || m.id).slice(0, 64) || String(m.id),
+                        gender: normalizeGender(m.gender, m.name),
+                        role: String(m.role || 'Anggota Keluarga').slice(0, 100),
+                        city: String(m.city || 'Indonesia').slice(0, 100),
+                        online: m.isDeceased ? false : Boolean(m.online),
+                        updatedAtMs: getRelayItemTs(m) || Date.now(),
+                        updatedAt: serverTimestamp()
+                    };
+                }
+                return {
+                    online: m.isDeceased ? false : Boolean(m.online),
+                    updatedAtMs: getRelayItemTs(m) || Date.now(),
+                    updatedAt: serverTimestamp()
+                };
+            });
+
+            await bridgeSingle('posts', 'family_posts', data.posts, (p) => buildPostFirestorePayload(p), (p) => ({
+                reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : { '👍': 0 },
+                userReacted: p.userReacted || null,
+                shares: Math.max(0, parseInt(p.shares, 10) || 0),
+                comments: Array.isArray(p.comments) ? p.comments : [],
+                updatedAt: serverTimestamp()
+            }));
+
+            await bridgeSingle('chats', 'family_chats', data.chats, (c) => buildChatFirestorePayload(c), (c) => ({
+                readBy: normalizeReadByClient(c.readBy, c.senderId),
+                updatedAtMs: getRelayItemTs(c) || Date.now(),
+                updatedAt: serverTimestamp()
+            }));
+
+            await bridgeSingle('events', 'family_events', data.events, (ev) => buildEventFirestorePayload(ev), (ev) => ({
+                attendees: Array.isArray(ev.attendees) ? ev.attendees : [],
+                rsvp: Boolean(ev.rsvp),
+                updatedAt: serverTimestamp()
+            }));
+
+            await bridgeSingle('statuses', 'family_statuses', data.statuses, (st) => buildStatusFirestorePayload(st), (st) => ({
+                views: Array.isArray(st.views) ? st.views : [],
+                updatedAt: serverTimestamp()
+            }));
+
+            await bridgeSingle('customGroups', 'family_custom_groups', data.customGroups, (cg) => buildCustomGroupFirestorePayload(cg), (cg) => ({
+                memberIds: Array.isArray(cg.memberIds) && cg.memberIds.length ? cg.memberIds : [currentUser?.id || 'm1'],
+                updatedAt: serverTimestamp()
+            }));
+
+            await bridgeSingle('donations', 'family_donations', data.donations, (d) => buildDonationFirestorePayload(d), (d) => {
+                if (authSessionState.isAdmin) {
+                    return {
+                        title: String(d.title || 'Open Donasi Keluarga').slice(0, 160),
+                        description: String(d.description || '').slice(0, 1000),
+                        targetAmount: Math.max(0, Math.min(10000000000, parseInt(d.targetAmount, 10) || 0)),
+                        collectedAmount: Math.max(0, Math.min(10000000000, parseInt(d.collectedAmount, 10) || 0)),
+                        status: d.status === 'closed' ? 'closed' : 'open',
+                        updatedAt: serverTimestamp()
+                    };
+                }
+                return {
+                    collectedAmount: Math.max(0, Math.min(10000000000, parseInt(d.collectedAmount, 10) || 0)),
+                    updatedAt: serverTimestamp()
+                };
+            });
+
+            await bridgeSingle('donationEntries', 'family_donation_entries', data.donationEntries, (e) => buildDonationEntryFirestorePayload(e), null);
+        }
+
         async function pushFamilyStateToServer(partialPayload = {}) {
             if (!isBackendApiAvailable) return;
             const token = await getBearerAuthToken();
             if (!token) return;
+            ['members', 'posts', 'chats', 'events', 'statuses', 'customGroups', 'donations', 'donationEntries'].forEach((colKey) => {
+                if (Array.isArray(partialPayload[colKey])) {
+                    recordPushedRelayItems(colKey, partialPayload[colKey]);
+                }
+            });
             const res = await safeJsonFetch('/api/family-state', {
                 method: 'POST',
                 headers: {
@@ -2980,8 +3150,13 @@
 
         async function pullFamilyStateFromServer(initialForce = false) {
             if (!isBackendApiAvailable) return;
+            if (relayPullInFlight) {
+                relayPullPending = true;
+                return;
+            }
             const token = await getBearerAuthToken();
             if (!token) return;
+            relayPullInFlight = true;
             try {
                 const qs = initialForce ? '' : `?sinceVersion=${relayStateVersion}`;
                 const res = await safeJsonFetch(`/api/family-state${qs}`, {
@@ -2990,6 +3165,10 @@
                 if (!res.ok || !res.data) return;
                 const data = res.data;
                 if (!data.initialized) {
+                    if (Array.isArray(data.members) && data.members.length > 0) {
+                        familyMembers = mergeClientCollectionById(familyMembers, data.members, (data.deletedIds || {}).members, false);
+                        recomputeGenerationsUnlimited();
+                    }
                     if (authSessionState.isAdmin) {
                         await pushFamilyStateToServer({
                             members: familyMembers,
@@ -3001,85 +3180,107 @@
                             donations: familyDonations,
                             donationEntries: familyDonationEntries,
                             settings: appSettings,
-                            settingsUpdatedAtMs: Date.now()
+                            settingsUpdatedAtMs: localSettingsUpdatedAtMs || Date.now()
                         });
                     }
                     return;
                 }
                 if (data.unchanged) return;
-                relayStateVersion = data.version || relayStateVersion;
-                relayDeletedMap = data.deletedIds || {};
+                isSyncingFromRelay = true;
+                try {
+                    relayStateVersion = data.version || relayStateVersion;
+                    relayDeletedMap = data.deletedIds || {};
 
-                if (Array.isArray(data.members)) {
-                    familyMembers = mergeClientCollectionById(familyMembers, data.members, relayDeletedMap.members, true);
-                    recomputeGenerationsUnlimited();
-                    const activeId = authSessionState.memberId || currentUser?.id;
-                    currentUser = familyMembers.find((m) => m.id === activeId) || familyMembers[0];
-                    fetchAuthDirectory();
-                }
-                if (Array.isArray(data.posts)) {
-                    posts = mergeClientCollectionById(posts, data.posts, relayDeletedMap.posts, true)
-                        .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                }
-                if (Array.isArray(data.chats)) {
-                    chatHistory = mergeClientCollectionById(chatHistory, data.chats, relayDeletedMap.chats, true)
-                        .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
-                }
-                if (Array.isArray(data.events)) {
-                    familyEvents = mergeClientCollectionById(familyEvents, data.events, relayDeletedMap.events, true);
-                }
-                if (Array.isArray(data.statuses)) {
-                    familyStatuses = mergeClientCollectionById(familyStatuses, data.statuses, relayDeletedMap.statuses, true)
-                        .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                }
-                if (Array.isArray(data.customGroups)) {
-                    customGroups = mergeClientCollectionById(customGroups, data.customGroups, relayDeletedMap.customGroups, true)
-                        .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
-                }
-                if (Array.isArray(data.donations)) {
-                    familyDonations = mergeClientCollectionById(familyDonations, data.donations, relayDeletedMap.donations, true)
-                        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-                }
-                if (Array.isArray(data.donationEntries)) {
-                    familyDonationEntries = mergeClientCollectionById(familyDonationEntries, data.donationEntries, relayDeletedMap.donationEntries, true)
-                        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-                }
-                if (data.settings && typeof data.settings === 'object') {
-                    const remoteTs = Number(data.settingsUpdatedAtMs || 0);
-                    let hasLocalSaved = false;
-                    try {
-                        hasLocalSaved = Boolean(localStorage.getItem('keluargakita_app_settings'));
-                    } catch (e) {}
-                    const shouldAdoptRemote = Date.now() - lastLocalSettingsSaveAt >= 15000 && (
-                        (remoteTs > 0 && (remoteTs >= localSettingsUpdatedAtMs || localSettingsUpdatedAtMs === 0)) ||
-                        (!hasLocalSaved && localSettingsUpdatedAtMs === 0)
-                    );
-                    if (shouldAdoptRemote) {
-                        appSettings = { ...defaultAppSettings, ...data.settings };
-                        if (remoteTs > 0) {
-                            localSettingsUpdatedAtMs = remoteTs;
-                        }
+                    if (Array.isArray(data.members)) {
+                        familyMembers = mergeClientCollectionById(familyMembers, data.members, relayDeletedMap.members, false);
+                        recordPushedRelayItems('members', data.members);
+                        recomputeGenerationsUnlimited();
+                        const activeId = authSessionState.memberId || currentUser?.id;
+                        currentUser = familyMembers.find((m) => m.id === activeId) || familyMembers[0];
+                        fetchAuthDirectory();
+                    }
+                    if (Array.isArray(data.posts)) {
+                        posts = mergeClientCollectionById(posts, data.posts, relayDeletedMap.posts, false)
+                            .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
+                        recordPushedRelayItems('posts', data.posts);
+                    }
+                    if (Array.isArray(data.chats)) {
+                        chatHistory = mergeClientCollectionById(chatHistory, data.chats, relayDeletedMap.chats, false)
+                            .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
+                        recordPushedRelayItems('chats', data.chats);
+                    }
+                    if (Array.isArray(data.events)) {
+                        familyEvents = mergeClientCollectionById(familyEvents, data.events, relayDeletedMap.events, false);
+                        recordPushedRelayItems('events', data.events);
+                    }
+                    if (Array.isArray(data.statuses)) {
+                        familyStatuses = mergeClientCollectionById(familyStatuses, data.statuses, relayDeletedMap.statuses, false)
+                            .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
+                        recordPushedRelayItems('statuses', data.statuses);
+                    }
+                    if (Array.isArray(data.customGroups)) {
+                        customGroups = mergeClientCollectionById(customGroups, data.customGroups, relayDeletedMap.customGroups, false)
+                            .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
+                        recordPushedRelayItems('customGroups', data.customGroups);
+                    }
+                    if (Array.isArray(data.donations)) {
+                        familyDonations = mergeClientCollectionById(familyDonations, data.donations, relayDeletedMap.donations, false)
+                            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                        recordPushedRelayItems('donations', data.donations);
+                    }
+                    if (Array.isArray(data.donationEntries)) {
+                        familyDonationEntries = mergeClientCollectionById(familyDonationEntries, data.donationEntries, relayDeletedMap.donationEntries, false)
+                            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                        recordPushedRelayItems('donationEntries', data.donationEntries);
+                    }
+                    if (data.settings && typeof data.settings === 'object') {
+                        const remoteTs = Number(data.settingsUpdatedAtMs || 0);
+                        let hasLocalSaved = false;
                         try {
-                            localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
-                            if (localSettingsUpdatedAtMs > 0) {
-                                localStorage.setItem('keluargakita_app_settings_ts', String(localSettingsUpdatedAtMs));
-                            }
+                            hasLocalSaved = Boolean(localStorage.getItem('keluargakita_app_settings'));
                         } catch (e) {}
+                        const shouldAdoptRemote = Date.now() - lastLocalSettingsSaveAt >= 15000 && (
+                            (remoteTs > 0 && (remoteTs >= localSettingsUpdatedAtMs || localSettingsUpdatedAtMs === 0)) ||
+                            (!hasLocalSaved && localSettingsUpdatedAtMs === 0)
+                        );
+                        if (shouldAdoptRemote) {
+                            appSettings = { ...defaultAppSettings, ...data.settings };
+                            if (remoteTs > 0) {
+                                localSettingsUpdatedAtMs = remoteTs;
+                            }
+                            try {
+                                localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
+                                if (localSettingsUpdatedAtMs > 0) {
+                                    localStorage.setItem('keluargakita_app_settings_ts', String(localSettingsUpdatedAtMs));
+                                }
+                            } catch (e) {}
+                        }
                     }
+                    syncActiveChatChannelWithState();
+                    renderAllUI();
+                    queueMicrotask(() => markActiveChannelMessagesAsRead());
+                    if (!document.getElementById('statusViewerModal')?.classList.contains('hidden') && viewerSlides.length > 0) {
+                        const activeSlideId = viewerSlides[viewerCurrentIndex]?.id;
+                        const updatedSlide = familyStatuses.find((s) => s.id === activeSlideId);
+                        if (updatedSlide) {
+                            viewerSlides[viewerCurrentIndex] = updatedSlide;
+                            updateViewerFooterAndDrawer(updatedSlide);
+                        }
+                    }
+                } finally {
+                    isSyncingFromRelay = false;
                 }
-                syncActiveChatChannelWithState();
-                renderAllUI();
-                queueMicrotask(() => markActiveChannelMessagesAsRead());
-                if (!document.getElementById('statusViewerModal')?.classList.contains('hidden') && viewerSlides.length > 0) {
-                    const activeSlideId = viewerSlides[viewerCurrentIndex]?.id;
-                    const updatedSlide = familyStatuses.find((s) => s.id === activeSlideId);
-                    if (updatedSlide) {
-                        viewerSlides[viewerCurrentIndex] = updatedSlide;
-                        updateViewerFooterAndDrawer(updatedSlide);
-                    }
+                if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
+                    syncRelayDeltaToFirestore(data).catch(() => {});
                 }
             } catch (err) {
                 console.warn('Multi-device relay pull error:', err.message);
+            } finally {
+                relayPullInFlight = false;
+                if (relayPullPending) {
+                    relayPullPending = false;
+                    queueMicrotask(() => pullFamilyStateFromServer(false));
+                }
             }
         }
 
@@ -3087,6 +3288,10 @@
             if (!isBackendApiAvailable || !authSessionState.authenticated) return;
             const token = await getBearerAuthToken();
             if (!token || typeof EventSource === 'undefined') return;
+            if (relaySseReconnectTimer) {
+                clearTimeout(relaySseReconnectTimer);
+                relaySseReconnectTimer = null;
+            }
             if (relayEventSource) {
                 try { relayEventSource.close(); } catch (e) {}
                 relayEventSource = null;
@@ -3099,7 +3304,7 @@
                     if (!authSessionState.authenticated) return;
                     try {
                         const payload = JSON.parse(evt.data || '{}');
-                        if (typeof payload.version === 'number' && payload.version > relayStateVersion) {
+                        if (relayStateVersion === 0 || (typeof payload.version === 'number' && payload.version > relayStateVersion)) {
                             pullFamilyStateFromServer(false);
                         }
                     } catch (e) {
@@ -3110,9 +3315,18 @@
                 es.addEventListener('connected', handleRemoteSignal);
                 es.addEventListener('state_update', handleRemoteSignal);
                 es.onerror = () => {
-                    if (relayEventSource === es && !authSessionState.authenticated) {
-                        es.close();
-                        relayEventSource = null;
+                    if (relayEventSource === es) {
+                        if (!authSessionState.authenticated) {
+                            try { es.close(); } catch (e) {}
+                            relayEventSource = null;
+                        } else if (es.readyState === 2 && !relaySseReconnectTimer) {
+                            relaySseReconnectTimer = setTimeout(() => {
+                                relaySseReconnectTimer = null;
+                                if (authSessionState.authenticated) {
+                                    connectRelaySSEStream();
+                                }
+                            }, 3000);
+                        }
                     }
                 };
             } catch (err) {
@@ -3122,12 +3336,19 @@
 
         function startRelayPolling() {
             stopRelayPolling();
+            relayPollTick = 0;
             connectRelaySSEStream();
             relayPollTimer = setInterval(() => {
-                if (authSessionState.authenticated) {
+                if (!authSessionState.authenticated) return;
+                relayPollTick += 1;
+                const sseOpen = Boolean(relayEventSource && relayEventSource.readyState === 1);
+                if (!relayEventSource || relayEventSource.readyState === 2) {
+                    connectRelaySSEStream();
+                }
+                if (!sseOpen || relayPollTick % 4 === 0) {
                     pullFamilyStateFromServer(false);
                 }
-            }, 25000);
+            }, 4500);
             if (!relayVisibilityBound) {
                 relayVisibilityBound = true;
                 document.addEventListener('visibilitychange', () => {
@@ -3138,6 +3359,12 @@
                         }
                     }
                 });
+                window.addEventListener('online', () => {
+                    if (authSessionState.authenticated) {
+                        connectRelaySSEStream();
+                        pullFamilyStateFromServer(false);
+                    }
+                });
             }
         }
 
@@ -3145,6 +3372,10 @@
             if (relayPollTimer) {
                 clearInterval(relayPollTimer);
                 relayPollTimer = null;
+            }
+            if (relaySseReconnectTimer) {
+                clearTimeout(relaySseReconnectTimer);
+                relaySseReconnectTimer = null;
             }
             if (relayEventSource) {
                 try { relayEventSource.close(); } catch (e) {}
@@ -3159,6 +3390,8 @@
                 } catch (e) {}
             });
             activeUnsubscribers = [];
+            firestoreInitialLoadedCols.clear();
+            Object.keys(firestoreKnownTsMap).forEach((k) => delete firestoreKnownTsMap[k]);
         }
 
         async function testConnection() {
@@ -3421,6 +3654,37 @@
             if (!db || !isVerifiedFirebaseUser(authUser)) return;
             teardownRealtimeListeners();
 
+            const recordSnapshotRemovedChanges = (snapshot, relayColKey) => {
+                if (!firestoreKnownTsMap[relayColKey]) firestoreKnownTsMap[relayColKey] = {};
+                const removals = [];
+                const nowMs = Date.now();
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'removed') {
+                        const docId = change.doc.id;
+                        delete firestoreKnownTsMap[relayColKey][docId];
+                        if (!relayDeletedMap[relayColKey]) relayDeletedMap[relayColKey] = {};
+                        if (!relayDeletedMap[relayColKey][docId]) {
+                            relayDeletedMap[relayColKey][docId] = nowMs;
+                            removals.push({ collection: relayColKey, id: docId, deletedAtMs: nowMs });
+                        }
+                    }
+                });
+                if (removals.length > 0 && isBackendApiAvailable && !isSyncingFromRelay) {
+                    if (relayColKey !== 'members' || authSessionState.isAdmin) {
+                        pushFamilyStateToServer({ deletions: removals });
+                    }
+                }
+            };
+
+            const syncFirestoreLoadedMap = (relayColKey, loadedItems) => {
+                if (!firestoreKnownTsMap[relayColKey]) firestoreKnownTsMap[relayColKey] = {};
+                loadedItems.forEach((it) => {
+                    firestoreKnownTsMap[relayColKey][it.id] = getRelayItemTs(it);
+                });
+                firestoreInitialLoadedCols.add(relayColKey);
+            };
+
+            let membersInitDone = false;
             const membersCol = collection(db, 'family_members');
             activeUnsubscribers.push(onSnapshot(membersCol, async (snapshot) => {
                 if (snapshot.empty) {
@@ -3434,18 +3698,24 @@
                             );
                         }
                     }
+                    firestoreInitialLoadedCols.add('members');
+                    membersInitDone = true;
                 } else {
+                    if (membersInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'members');
+                    }
+                    membersInitDone = true;
                     const loaded = [];
                     snapshot.forEach((d) => {
-                        const dData = d.data();
+                        const dData = normalizeFirestoreLoadedDoc(d);
                         loaded.push({
-                            id: d.id,
                             ...dData,
                             gender: normalizeGender(dData.gender, `${dData.deceasedTitle || ''} ${dData.role || ''} ${dData.name || ''}`)
                         });
                     });
+                    syncFirestoreLoadedMap('members', loaded);
                     loaded.sort((a, b) => a.id.localeCompare(b.id));
-                    familyMembers = loaded;
+                    familyMembers = mergeClientCollectionById(familyMembers, loaded, relayDeletedMap.members, false);
                     recomputeGenerationsUnlimited();
 
                     const activeTargetId = authSessionState.memberId || currentUser?.id;
@@ -3454,7 +3724,10 @@
 
                     if (authSessionState.isAdmin && isBackendApiAvailable) {
                         syncMembersDirectoryBulk(familyMembers);
-                        pushFamilyStateToServer({ members: familyMembers });
+                        const unpushed = getUnpushedFirestoreItems('members', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ members: unpushed });
+                        }
                     }
 
                     updateCurrentUserUI();
@@ -3470,43 +3743,75 @@
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_members')));
 
+            let postsInitDone = false;
             const postsCol = collection(db, 'family_posts');
             activeUnsubscribers.push(onSnapshot(postsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const p of defaultPosts) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_posts', p.id),
-                            buildPostFirestorePayload(p),
-                            `family_posts/${p.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const p of defaultPosts) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_posts', p.id),
+                                buildPostFirestorePayload(p),
+                                `family_posts/${p.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('posts');
+                    postsInitDone = true;
                 } else {
+                    if (postsInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'posts');
+                    }
+                    postsInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                    posts = loaded;
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('posts', loaded);
+                    posts = mergeClientCollectionById(posts, loaded, relayDeletedMap.posts, false)
+                        .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('posts', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ posts: unpushed });
+                        }
+                    }
                     renderPostsFeed();
                     renderPhotoGalleryWidget();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_posts')));
 
+            let chatsInitDone = false;
             const chatsCol = collection(db, 'family_chats');
             activeUnsubscribers.push(onSnapshot(chatsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const c of defaultChats) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_chats', c.id),
-                            buildChatFirestorePayload(c),
-                            `family_chats/${c.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const c of defaultChats) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_chats', c.id),
+                                buildChatFirestorePayload(c),
+                                `family_chats/${c.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('chats');
+                    chatsInitDone = true;
                 } else {
+                    if (chatsInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'chats');
+                    }
+                    chatsInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
-                    chatHistory = loaded;
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('chats', loaded);
+                    chatHistory = mergeClientCollectionById(chatHistory, loaded, relayDeletedMap.chats, false)
+                        .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('chats', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ chats: unpushed });
+                        }
+                    }
                     renderChatMessages();
                     renderCustomGroupsStrip();
                     renderOnlineMembers();
@@ -3515,21 +3820,37 @@
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_chats')));
 
+            let eventsInitDone = false;
             const eventsCol = collection(db, 'family_events');
             activeUnsubscribers.push(onSnapshot(eventsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const ev of defaultEvents) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_events', ev.id),
-                            buildEventFirestorePayload(ev),
-                            `family_events/${ev.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const ev of defaultEvents) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_events', ev.id),
+                                buildEventFirestorePayload(ev),
+                                `family_events/${ev.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('events');
+                    eventsInitDone = true;
                 } else {
+                    if (eventsInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'events');
+                    }
+                    eventsInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    familyEvents = loaded;
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('events', loaded);
+                    familyEvents = mergeClientCollectionById(familyEvents, loaded, relayDeletedMap.events, false);
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('events', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ events: unpushed });
+                        }
+                    }
                     renderEventsList();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_events')));
@@ -3558,6 +3879,9 @@
                                 localStorage.setItem('keluargakita_app_settings_ts', String(localSettingsUpdatedAtMs));
                             }
                         } catch (e) {}
+                        if (authSessionState.isAdmin && isBackendApiAvailable && !isSyncingFromRelay) {
+                            pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: remoteUpdatedMs || Date.now() });
+                        }
                         applyAppSettingsToUI();
                         updateCurrentUserUI();
                         renderInfografisSidebar();
@@ -3568,22 +3892,38 @@
                 });
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_meta')));
 
+            let statusesInitDone = false;
             const statusesCol = collection(db, 'family_statuses');
             activeUnsubscribers.push(onSnapshot(statusesCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const st of defaultStatuses) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_statuses', st.id),
-                            buildStatusFirestorePayload(st),
-                            `family_statuses/${st.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const st of defaultStatuses) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_statuses', st.id),
+                                buildStatusFirestorePayload(st),
+                                `family_statuses/${st.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('statuses');
+                    statusesInitDone = true;
                 } else {
+                    if (statusesInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'statuses');
+                    }
+                    statusesInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                    familyStatuses = loaded;
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('statuses', loaded);
+                    familyStatuses = mergeClientCollectionById(familyStatuses, loaded, relayDeletedMap.statuses, false)
+                        .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('statuses', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ statuses: unpushed });
+                        }
+                    }
                     renderStories();
                     renderPhotoGalleryWidget();
                     if (!document.getElementById('statusViewerModal').classList.contains('hidden') && viewerSlides.length > 0) {
@@ -3597,64 +3937,110 @@
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_statuses')));
 
+            let groupsInitDone = false;
             const customGroupsCol = collection(db, 'family_custom_groups');
             activeUnsubscribers.push(onSnapshot(customGroupsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const cg of defaultCustomGroups) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_custom_groups', cg.id),
-                            buildCustomGroupFirestorePayload(cg),
-                            `family_custom_groups/${cg.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const cg of defaultCustomGroups) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_custom_groups', cg.id),
+                                buildCustomGroupFirestorePayload(cg),
+                                `family_custom_groups/${cg.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('customGroups');
+                    groupsInitDone = true;
                 } else {
+                    if (groupsInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'customGroups');
+                    }
+                    groupsInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
-                    customGroups = loaded;
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('customGroups', loaded);
+                    customGroups = mergeClientCollectionById(customGroups, loaded, relayDeletedMap.customGroups, false)
+                        .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('customGroups', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ customGroups: unpushed });
+                        }
+                    }
                     renderCustomGroupsStrip();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_custom_groups')));
 
+            let donationsInitDone = false;
             const donationsCol = collection(db, 'family_donations');
             activeUnsubscribers.push(onSnapshot(donationsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const dItem of defaultDonations) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_donations', dItem.id),
-                            buildDonationFirestorePayload(dItem),
-                            `family_donations/${dItem.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const dItem of defaultDonations) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_donations', dItem.id),
+                                buildDonationFirestorePayload(dItem),
+                                `family_donations/${dItem.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('donations');
+                    donationsInitDone = true;
                 } else {
+                    if (donationsInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'donations');
+                    }
+                    donationsInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                    familyDonations = loaded;
-                    pushFamilyStateToServer({ donations: familyDonations });
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('donations', loaded);
+                    familyDonations = mergeClientCollectionById(familyDonations, loaded, relayDeletedMap.donations, false)
+                        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('donations', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ donations: unpushed });
+                        }
+                    }
                     renderDonationsView();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_donations')));
 
+            let donationEntriesInitDone = false;
             const donationEntriesCol = collection(db, 'family_donation_entries');
             activeUnsubscribers.push(onSnapshot(donationEntriesCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    for (const entry of defaultDonationEntries) {
-                        await safeFirestoreSet(
-                            doc(db, 'family_donation_entries', entry.id),
-                            buildDonationEntryFirestorePayload(entry),
-                            `family_donation_entries/${entry.id}`,
-                            OperationType.CREATE
-                        );
+                    if (authSessionState.isAdmin) {
+                        for (const entry of defaultDonationEntries) {
+                            await safeFirestoreSet(
+                                doc(db, 'family_donation_entries', entry.id),
+                                buildDonationEntryFirestorePayload(entry),
+                                `family_donation_entries/${entry.id}`,
+                                OperationType.CREATE
+                            );
+                        }
                     }
+                    firestoreInitialLoadedCols.add('donationEntries');
+                    donationEntriesInitDone = true;
                 } else {
+                    if (donationEntriesInitDone) {
+                        recordSnapshotRemovedChanges(snapshot, 'donationEntries');
+                    }
+                    donationEntriesInitDone = true;
                     const loaded = [];
-                    snapshot.forEach((d) => loaded.push({ id: d.id, ...d.data() }));
-                    loaded.sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
-                    familyDonationEntries = loaded;
-                    pushFamilyStateToServer({ donationEntries: familyDonationEntries });
+                    snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
+                    syncFirestoreLoadedMap('donationEntries', loaded);
+                    familyDonationEntries = mergeClientCollectionById(familyDonationEntries, loaded, relayDeletedMap.donationEntries, false)
+                        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    if (isBackendApiAvailable) {
+                        const unpushed = getUnpushedFirestoreItems('donationEntries', loaded);
+                        if (unpushed.length > 0) {
+                            pushFamilyStateToServer({ donationEntries: unpushed });
+                        }
+                    }
                     renderDonationsView();
                 }
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_donation_entries')));
@@ -5738,18 +6124,6 @@
         }
 
         function populateAuthModalMemberSelects(targetMemberId = null, preserveIdentifier = false) {
-            const directoryList = Object.values(authDirectoryMap || {});
-            const sourceMembers = directoryList.length > 0 ? directoryList : familyMembers;
-
-            const dl = document.getElementById('loginMemberDatalist');
-            if (dl) {
-                dl.innerHTML = sourceMembers.map((m) => {
-                    const dir = authDirectoryMap[m.id] || m;
-                    const uname = m.username || dir.username || normalizeUsernameClient(m.name);
-                    return `<option value="${escapeHtml(uname)}">${escapeHtml(m.name)}</option>`;
-                }).join('');
-            }
-
             const signupRelSelect = document.getElementById('signupRelatedIdInput');
             if (signupRelSelect) {
                 const prevVal = signupRelSelect.value;
@@ -5768,8 +6142,10 @@
             } else if (idInput && !preserveIdentifier) {
                 idInput.value = '';
                 updatePasswordSetupStateForMember(null);
-            } else if (idInput) {
+            } else if (idInput && idInput.value.trim()) {
                 updatePasswordSetupStateForMember(findLocalMemberByInput(idInput.value));
+            } else {
+                updatePasswordSetupStateForMember(null);
             }
         }
 
@@ -7578,20 +7954,129 @@
             }
         };
 
+        const TREE_MIN_ZOOM = 0.3;
+        const TREE_MAX_ZOOM = 2.25;
+        let lastTreeGraphLayoutDims = { width: 0, height: 0 };
+        let treePinchLastEndedAt = 0;
+
+        function clampTreeZoom(val) {
+            const num = Number(val);
+            if (!Number.isFinite(num)) return 1;
+            return Math.min(TREE_MAX_ZOOM, Math.max(TREE_MIN_ZOOM, num));
+        }
+
+        function applyTreeGraphZoomTransform(rawZoom, anchorClientX = null, anchorClientY = null) {
+            const nextZoom = clampTreeZoom(rawZoom);
+            const scrollBox = document.getElementById('familyTreeGraphScroll');
+            const stage = document.getElementById('familyTreeGraphStage');
+            const inner = document.getElementById('familyTreeGraphScaleInner');
+            const zoomLabel = document.getElementById('treeGraphZoomLabel');
+
+            if (!scrollBox || !stage || !inner || !lastTreeGraphLayoutDims.width) {
+                treeGraphZoom = Number(nextZoom.toFixed(2));
+                renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+                return;
+            }
+
+            const prevZoom = treeGraphZoom || 1;
+            const rect = scrollBox.getBoundingClientRect();
+            const viewX = typeof anchorClientX === 'number'
+                ? Math.max(0, Math.min(scrollBox.clientWidth, anchorClientX - rect.left))
+                : scrollBox.clientWidth / 2;
+            const viewY = typeof anchorClientY === 'number'
+                ? Math.max(0, Math.min(scrollBox.clientHeight, anchorClientY - rect.top))
+                : scrollBox.clientHeight / 2;
+
+            const worldX = (scrollBox.scrollLeft + viewX) / prevZoom;
+            const worldY = (scrollBox.scrollTop + viewY) / prevZoom;
+
+            treeGraphZoom = nextZoom;
+            stage.style.width = `${Math.round(lastTreeGraphLayoutDims.width * nextZoom)}px`;
+            stage.style.height = `${Math.round(lastTreeGraphLayoutDims.height * nextZoom)}px`;
+            inner.style.transform = `scale(${nextZoom})`;
+            if (zoomLabel) zoomLabel.innerText = `${Math.round(nextZoom * 100)}%`;
+
+            scrollBox.scrollLeft = Math.max(0, worldX * nextZoom - viewX);
+            scrollBox.scrollTop = Math.max(0, worldY * nextZoom - viewY);
+        }
+
+        function initFamilyTreeTouchZoom() {
+            const scrollBox = document.getElementById('familyTreeGraphScroll');
+            if (!scrollBox || scrollBox.dataset.zoomBound === '1') return;
+            scrollBox.dataset.zoomBound = '1';
+
+            const pinch = { active: false, startDist: 0, startZoom: 1 };
+            const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+            scrollBox.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length === 2) {
+                    pinch.active = true;
+                    pinch.startDist = Math.max(12, getTouchDist(e.touches[0], e.touches[1]));
+                    pinch.startZoom = treeGraphZoom || 1;
+                }
+            }, { passive: true });
+
+            scrollBox.addEventListener('touchmove', (e) => {
+                if (!e.touches || e.touches.length !== 2) return;
+                if (!pinch.active) {
+                    pinch.active = true;
+                    pinch.startDist = Math.max(12, getTouchDist(e.touches[0], e.touches[1]));
+                    pinch.startZoom = treeGraphZoom || 1;
+                }
+                e.preventDefault();
+                const dist = getTouchDist(e.touches[0], e.touches[1]);
+                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                applyTreeGraphZoomTransform(pinch.startZoom * (dist / pinch.startDist), midX, midY);
+            }, { passive: false });
+
+            const finishPinch = (e) => {
+                if (pinch.active && (!e.touches || e.touches.length < 2)) {
+                    pinch.active = false;
+                    treePinchLastEndedAt = Date.now();
+                    treeGraphZoom = Number(clampTreeZoom(treeGraphZoom).toFixed(2));
+                }
+            };
+            scrollBox.addEventListener('touchend', finishPinch, { passive: true });
+            scrollBox.addEventListener('touchcancel', finishPinch, { passive: true });
+
+            ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+                scrollBox.addEventListener(evtName, (e) => e.preventDefault(), { passive: false });
+            });
+
+            scrollBox.addEventListener('wheel', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                    e.preventDefault();
+                    const factor = e.deltaY < 0 ? 1.09 : 0.91;
+                    applyTreeGraphZoomTransform((treeGraphZoom || 1) * factor, e.clientX, e.clientY);
+                }
+            }, { passive: false });
+        }
+
         window.adjustTreeGraphZoom = function(delta) {
-            treeGraphZoom = Math.min(1.5, Math.max(0.55, Number((treeGraphZoom + delta).toFixed(2))));
-            renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+            const next = Number((clampTreeZoom((treeGraphZoom || 1) + delta)).toFixed(2));
+            applyTreeGraphZoomTransform(next);
         };
 
         window.resetTreeGraphZoom = function() {
-            treeGraphZoom = 1;
-            renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
+            applyTreeGraphZoomTransform(1);
             if (currentUser?.id) {
                 scrollTreeToMember(selectedTreeNodeId || currentUser.id, { smooth: true });
             }
         };
 
+        window.fitTreeToViewport = function() {
+            const scrollBox = document.getElementById('familyTreeGraphScroll');
+            if (!scrollBox || !lastTreeGraphLayoutDims.width || !lastTreeGraphLayoutDims.height) return;
+            const availW = Math.max(200, scrollBox.clientWidth - 16);
+            const availH = Math.max(200, scrollBox.clientHeight - 16);
+            const fitScale = clampTreeZoom(Math.min(1, availW / lastTreeGraphLayoutDims.width, availH / lastTreeGraphLayoutDims.height));
+            applyTreeGraphZoomTransform(Number(fitScale.toFixed(2)));
+            scrollBox.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+        };
+
         window.selectTreeGraphNode = function(memberId) {
+            if (Date.now() - treePinchLastEndedAt < 250) return;
             selectedTreeNodeId = memberId;
             renderTreeSelectedNodePanel();
             renderFamilyTreeGraph(currentTreeFilter, currentBranchFilter);
@@ -7882,6 +8367,7 @@
 
             if (!layout.nodes.length) {
                 lastTreeNodeCoords = new Map();
+                lastTreeGraphLayoutDims = { width: 0, height: 0 };
                 stage.style.width = '100%';
                 stage.style.height = '240px';
                 stage.innerHTML = `
@@ -7894,6 +8380,7 @@
                 return;
             }
 
+            lastTreeGraphLayoutDims = { width: layout.width, height: layout.height };
             lastTreeNodeCoords = new Map(
                 layout.nodes.map((n) => [n.member.id, { x: n.x, y: n.y, width: n.width, height: n.height }])
             );
@@ -7988,7 +8475,7 @@
             `).join('');
 
             stage.innerHTML = `
-                <div style="width:${layout.width}px; height:${layout.height}px; transform:scale(${treeGraphZoom}); transform-origin:top left;" class="relative">
+                <div id="familyTreeGraphScaleInner" style="width:${layout.width}px; height:${layout.height}px; transform:scale(${treeGraphZoom}); transform-origin:top left;" class="relative">
                     ${genBandsHtml}
                     <svg width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" class="absolute inset-0 pointer-events-none">
                         ${edgesSvgHtml}
@@ -10633,6 +11120,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             populateAuthModalMemberSelects();
+            initFamilyTreeTouchZoom();
             renderAllUI();
             initCloudSync();
         });

@@ -498,6 +498,7 @@ app.get('/api/firebase-config', (req, res) => {
 
 // --- Safe Non-PII Auth Directory (never exposes email/phone strings or password hashes) ---
 app.get('/api/auth/directory', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const members = Array.from(memberDirectory.values()).map((m) => ({
     id: m.id,
     name: m.name,
@@ -1219,6 +1220,7 @@ app.get('/api/family-state/stream', async (req, res) => {
 });
 
 app.get('/api/family-state', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const session = await authenticateRequest(req);
   if (!session) {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesi login diperlukan.' });
@@ -1344,11 +1346,18 @@ app.post('/api/family-state', async (req, res) => {
             verificationMethod: m.verificationMethod || 'admin',
           });
           authChanged = true;
-        } else if (dir.name !== m.name || (explicitUname && dir.username !== explicitUname) || (genderVal && dir.gender !== genderVal)) {
-          dir.name = m.name;
-          if (explicitUname) dir.username = explicitUname;
-          if (genderVal) dir.gender = genderVal;
-          authChanged = true;
+        } else {
+          const verifiedChanged = session.isAdmin && typeof m.verified === 'boolean' && Boolean(dir.verified) !== Boolean(m.verified);
+          if (dir.name !== m.name || (explicitUname && dir.username !== explicitUname) || (genderVal && dir.gender !== genderVal) || verifiedChanged) {
+            dir.name = m.name;
+            if (explicitUname) dir.username = explicitUname;
+            if (genderVal) dir.gender = genderVal;
+            if (verifiedChanged) {
+              dir.verified = Boolean(m.verified);
+              dir.verificationMethod = m.verificationMethod || (dir.verified ? 'admin' : 'pending_verification');
+            }
+            authChanged = true;
+          }
         }
       });
       if (authChanged) saveAuthStore();
