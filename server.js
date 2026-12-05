@@ -10,6 +10,7 @@ import {
   normalizeGender,
   isLikelyFakeAccount,
   validateSignupInput,
+  isSyntheticUsernameEmail,
 } from './family-graph.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -314,13 +315,16 @@ async function verifyFirebaseIdToken(idToken) {
     const providers = Array.isArray(user.providerUserInfo) ? user.providerUserInfo : [];
     const hasPhone = Boolean(user.phoneNumber) || providers.some((p) => p.providerId === 'phone');
     const hasGoogle = providers.some((p) => p.providerId === 'google.com');
+    const cleanEmail = normalizeEmail(user.email);
+    const isSynthetic = isSyntheticUsernameEmail(cleanEmail);
     return {
       uid: user.localId,
-      email: normalizeEmail(user.email),
+      email: cleanEmail,
       emailVerified: Boolean(user.emailVerified),
+      isSyntheticUsername: isSynthetic,
       phone: normalizePhone(user.phoneNumber),
       displayName: String(user.displayName || '').trim(),
-      authMethod: hasPhone ? 'phone' : hasGoogle ? 'google' : 'firebase',
+      authMethod: hasPhone ? 'phone' : hasGoogle ? 'google' : (isSynthetic ? 'password' : 'firebase'),
     };
   } catch (err) {
     console.error('Firebase token verification error:', err.message);
@@ -449,7 +453,8 @@ async function authenticateRequest(req) {
   // Try Firebase ID token fallback
   const fbUser = await verifyFirebaseIdToken(token);
   if (!fbUser) return null;
-  if (!fbUser.emailVerified && !fbUser.phone) return null;
+  const canUseSynthetic = Boolean(fbUser.isSyntheticUsername && firebaseUidLinks.has(fbUser.uid));
+  if (!fbUser.emailVerified && !fbUser.phone && !canUseSynthetic) return null;
   const linked = resolveMemberForFirebaseUser(fbUser);
   const isAdmin = Boolean(fbUser.emailVerified && fbUser.email === ADMIN_EMAIL);
   return {
@@ -796,7 +801,7 @@ app.post('/api/auth/change-password', async (req, res) => {
   });
 });
 
-// --- Firebase Google / Phone OTP Session Exchange ---
+// --- Firebase Google / Phone OTP / Linked Cloud Session Exchange ---
 app.post('/api/auth/firebase-session', async (req, res) => {
   const { idToken, preferredMemberId } = req.body || {};
   const fbUser = await verifyFirebaseIdToken(idToken);
@@ -807,14 +812,30 @@ app.post('/api/auth/firebase-session', async (req, res) => {
     });
   }
 
-  if (!fbUser.emailVerified && !fbUser.phone) {
+  const authHeader = String(req.headers.authorization || '');
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const bearerSess = bearerToken ? activeSessions.get(bearerToken) : null;
+  const hasValidBearer = Boolean(bearerSess && bearerSess.expiresAt > Date.now());
+  const isAlreadyLinkedSynthetic = Boolean(fbUser.isSyntheticUsername && firebaseUidLinks.has(fbUser.uid));
+
+  if (!fbUser.emailVerified && !fbUser.phone && !isAlreadyLinkedSynthetic && !(fbUser.isSyntheticUsername && hasValidBearer)) {
     return res.status(403).json({
       error: 'UNVERIFIED_ACCOUNT',
       message: 'Akun Google harus terverifikasi atau gunakan OTP nomor HP.',
     });
   }
 
-  const linkedMember = resolveMemberForFirebaseUser(fbUser, String(preferredMemberId || '').trim());
+  let linkedMember = null;
+  if (fbUser.isSyntheticUsername && hasValidBearer && memberDirectory.has(bearerSess.memberId)) {
+    const target = memberDirectory.get(bearerSess.memberId);
+    if (target && target.email !== ADMIN_EMAIL) {
+      firebaseUidLinks.set(fbUser.uid, target.id);
+      linkedMember = target;
+    }
+  }
+  if (!linkedMember) {
+    linkedMember = resolveMemberForFirebaseUser(fbUser, String(preferredMemberId || '').trim());
+  }
   saveAuthStore();
   const isAdmin = Boolean(fbUser.emailVerified && fbUser.email === ADMIN_EMAIL);
 
@@ -822,7 +843,7 @@ app.post('/api/auth/firebase-session', async (req, res) => {
     memberId: linkedMember.id,
     authMethod: fbUser.authMethod,
     firebaseUid: fbUser.uid,
-    email: fbUser.email || linkedMember.email || null,
+    email: (fbUser.isSyntheticUsername ? '' : fbUser.email) || linkedMember.email || null,
     phone: fbUser.phone || linkedMember.phone || null,
     isAdmin,
   });

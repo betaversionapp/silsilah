@@ -160,6 +160,19 @@
         </div>
     </header>
 
+    <!-- Cloud Sync Status Banner -->
+    <div id="cloudSyncWarningBar" class="hidden bg-amber-50 border-b border-amber-200/90 text-amber-900">
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex items-start sm:items-center gap-2 min-w-0">
+                <i class="fa-solid fa-cloud-arrow-up text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+                <span id="cloudSyncWarningText" class="font-semibold leading-snug">Sinkronisasi Cloud Firestore belum terhubung — hubungkan akun Cloud agar update tersimpan ke database &amp; GitHub.</span>
+            </div>
+            <button id="cloudSyncWarningBtn" type="button" onclick="loginWithGoogle()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shrink-0 transition self-start sm:self-auto">
+                <i class="fa-brands fa-google mr-1"></i>Hubungkan Google Admin
+            </button>
+        </div>
+    </div>
+
     <!-- Main 3-Column Layout -->
     <main class="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-6 pt-3.5 sm:pt-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
 
@@ -2455,9 +2468,30 @@
         let lastLocalSettingsSaveAt = 0;
         let relayVisibilityBound = false;
         let isSyncingFromRelay = false;
+        let lastRelayStateData = null;
+        let relayToFsSyncTimer = null;
+        let isLinkingCloudForServerSession = false;
         const firestoreKnownTsMap = {};
+        const firestoreKnownDocsMap = {};
         const firestoreInitialLoadedCols = new Set();
         const relayLastPushedTsMap = {};
+        const firestoreSettingsState = {
+            loaded: false,
+            exists: false,
+            updatedAtMs: 0,
+            ownerUid: null
+        };
+        const untouchedSeedIds = {
+            members: new Set(defaultMembers.map((x) => x.id)),
+            posts: new Set(defaultPosts.map((x) => x.id)),
+            chats: new Set(defaultChats.map((x) => x.id)),
+            customGroups: new Set(defaultCustomGroups.map((x) => x.id)),
+            events: new Set(defaultEvents.map((x) => x.id)),
+            statuses: new Set(defaultStatuses.map((x) => x.id)),
+            donations: new Set(defaultDonations.map((x) => x.id)),
+            donationEntries: new Set(defaultDonationEntries.map((x) => x.id))
+        };
+        const defaultSeedMemberNameMap = new Map(defaultMembers.map((m) => [m.id, m.name]));
 
         let selectedNewStatusBg = 'from-[#1877F2] via-blue-600 to-sky-500';
         let viewerSlides = [];
@@ -2600,6 +2634,83 @@
             return payload;
         }
 
+        function isFirebaseCloudAdmin() {
+            return Boolean(
+                authUser &&
+                authUser.emailVerified &&
+                String(authUser.email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL
+            );
+        }
+
+        function buildMemberFirestoreUpdatePayload(m, isAdminEdit = false) {
+            const isDec = Boolean(m.isDeceased);
+            const resolvedGender = normalizeGender(m.gender, `${m.deceasedTitle || ''} ${m.role || ''} ${m.name || ''}`);
+            const base = {
+                name: String(m.name || '').slice(0, 100),
+                username: normalizeUsernameClient(m.username || m.name || m.id).slice(0, 64) || String(m.id),
+                gender: resolvedGender,
+                role: String(m.role || 'Anggota Keluarga').slice(0, 100),
+                city: String(m.city || 'Indonesia').slice(0, 100),
+                birthDate: String(m.birthDate || '').slice(0, 20),
+                isDeceased: isDec,
+                deceasedTitle: isDec ? (m.deceasedTitle === 'Almarhumah' ? 'Almarhumah' : 'Almarhum') : '',
+                deathDate: isDec ? String(m.deathDate || '').slice(0, 20) : '',
+                avatar: String(m.avatar || '').slice(0, 500000),
+                online: isDec ? false : Boolean(m.online),
+                updatedAtMs: typeof m.updatedAtMs === 'number' ? m.updatedAtMs : Date.now(),
+                updatedAt: serverTimestamp()
+            };
+            if (!isAdminEdit) return base;
+            const relType = ['root', 'spouse', 'child', 'older_sibling', 'younger_sibling', 'parent'].includes(m.relationType) ? m.relationType : 'root';
+            const adminPatch = {
+                ...base,
+                visibility: 'family',
+                gen: Math.max(1, parseInt(m.gen, 10) || 1),
+                relationType: relType,
+                relatedId: relType === 'root' ? null : (m.relatedId ? String(m.relatedId).slice(0, 128) : null),
+                branchName: relType === 'root' ? String(m.branchName || '').slice(0, 80) : ''
+            };
+            if (m.verified !== undefined) {
+                adminPatch.verified = Boolean(m.verified);
+                adminPatch.verificationMethod = String(m.verificationMethod || (m.verified ? 'admin' : 'pending_verification')).slice(0, 32);
+            }
+            return adminPatch;
+        }
+
+        async function saveMemberToFirestore(m) {
+            if (!db || !isCloudReady || !isVerifiedFirebaseUser(authUser) || !m || !m.id) return false;
+            const id = String(m.id);
+            const mRef = doc(db, 'family_members', id);
+            try {
+                const snap = await getDoc(mRef);
+                const cloudAdmin = isFirebaseCloudAdmin();
+                if (!snap.exists()) {
+                    if (!cloudAdmin && id !== authSessionState.memberId && m.ownerUid !== authUser.uid) return false;
+                    const payload = buildMemberFirestorePayload(m);
+                    if (!cloudAdmin) {
+                        delete payload.verified;
+                        delete payload.verificationMethod;
+                    }
+                    await safeFirestoreSet(mRef, payload, `family_members/${id}`, OperationType.CREATE);
+                } else {
+                    const exData = snap.data() || {};
+                    if (cloudAdmin) {
+                        await safeFirestoreUpdate(mRef, buildMemberFirestoreUpdatePayload(m, true), `family_members/${id}`);
+                    } else if (exData.ownerUid === authUser.uid) {
+                        await safeFirestoreUpdate(mRef, buildMemberFirestoreUpdatePayload(m, false), `family_members/${id}`);
+                    } else {
+                        return false;
+                    }
+                }
+                if (!firestoreKnownTsMap.members) firestoreKnownTsMap.members = {};
+                firestoreKnownTsMap.members[id] = Math.max(getRelayItemTs(m), firestoreKnownTsMap.members[id] || 0);
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, OperationType.WRITE, `family_members/${id}`);
+                return false;
+            }
+        }
+
         function buildPostFirestorePayload(p, existingOwnerUid = null, existingCreatedAt = null) {
             return {
                 id: String(p.id),
@@ -2738,6 +2849,30 @@
                 showParent: settingsObj.showParent !== false,
                 updatedAt: serverTimestamp()
             };
+        }
+
+        async function saveSettingsToFirestore(settingsObj) {
+            if (!db || !isCloudReady || !isVerifiedFirebaseUser(authUser) || !isFirebaseCloudAdmin()) return false;
+            const settingsRef = doc(db, 'family_meta', 'settings');
+            try {
+                const snap = await getDoc(settingsRef);
+                if (snap.exists()) {
+                    const existingOwner = snap.data()?.ownerUid || authUser.uid;
+                    await safeFirestoreUpdate(settingsRef, buildSettingsFirestorePayload(settingsObj, existingOwner), 'family_meta/settings');
+                    firestoreSettingsState.exists = true;
+                    firestoreSettingsState.ownerUid = existingOwner;
+                } else {
+                    await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(settingsObj), 'family_meta/settings', OperationType.CREATE);
+                    firestoreSettingsState.exists = true;
+                    firestoreSettingsState.ownerUid = authUser.uid;
+                }
+                firestoreSettingsState.loaded = true;
+                firestoreSettingsState.updatedAtMs = Math.max(Date.now(), localSettingsUpdatedAtMs || 0);
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, OperationType.WRITE, 'family_meta/settings');
+                return false;
+            }
         }
 
         function buildDonationFirestorePayload(d, existingOwnerUid = null, existingCreatedAt = null) {
@@ -2954,7 +3089,9 @@
             if (!relayLastPushedTsMap[colKey]) relayLastPushedTsMap[colKey] = new Map();
             (items || []).forEach((it) => {
                 if (it && it.id) {
-                    relayLastPushedTsMap[colKey].set(String(it.id), getRelayItemTs(it));
+                    const id = String(it.id);
+                    relayLastPushedTsMap[colKey].set(id, getRelayItemTs(it));
+                    if (untouchedSeedIds[colKey]) untouchedSeedIds[colKey].delete(id);
                 }
             });
         }
@@ -2975,18 +3112,24 @@
             return out;
         }
 
-        function mergeClientCollectionById(localArr, serverArr, deletedMapForCol = {}, forceSync = false) {
+        function mergeClientCollectionById(localArr, serverArr, deletedMapForCol = {}, forceSync = false, seedSet = null) {
+            const incomingIds = new Set((serverArr || []).filter((x) => x && x.id).map((x) => String(x.id)));
+            const hasIncoming = incomingIds.size > 0;
             const map = new Map();
             (localArr || []).forEach((item) => {
                 if (!item || !item.id) return;
                 const id = String(item.id);
                 const delAt = deletedMapForCol[id] || 0;
                 if (delAt && getRelayItemTs(item) <= delAt) return;
+                if (hasIncoming && seedSet && seedSet.has(id) && !incomingIds.has(id)) {
+                    return;
+                }
                 map.set(id, item);
             });
             (serverArr || []).forEach((item) => {
                 if (!item || !item.id) return;
                 const id = String(item.id);
+                if (seedSet) seedSet.delete(id);
                 const delAt = deletedMapForCol[id] || 0;
                 const sTs = getRelayItemTs(item);
                 if (delAt && sTs <= delAt) return;
@@ -3012,13 +3155,45 @@
             return Array.from(map.values());
         }
 
+        function scheduleRelayToFirestoreSync() {
+            if (!db || !isCloudReady || !isVerifiedFirebaseUser(authUser) || !lastRelayStateData) return;
+            if (relayToFsSyncTimer) clearTimeout(relayToFsSyncTimer);
+            relayToFsSyncTimer = setTimeout(() => {
+                relayToFsSyncTimer = null;
+                if (lastRelayStateData) {
+                    syncRelayDeltaToFirestore(lastRelayStateData).catch(() => {});
+                }
+            }, 350);
+        }
+
         async function syncRelayDeltaToFirestore(data) {
             if (!db || !isCloudReady || !isVerifiedFirebaseUser(authUser) || !data) return;
+            const cloudAdmin = isFirebaseCloudAdmin();
             const bridgeSingle = async (colKey, fsCol, items, builder, allowedUpdateFieldsFn) => {
-                if (!firestoreInitialLoadedCols.has(colKey) || !Array.isArray(items) || items.length === 0) return;
+                if (!firestoreInitialLoadedCols.has(colKey)) return;
                 if (!firestoreKnownTsMap[colKey]) firestoreKnownTsMap[colKey] = {};
+                if (!firestoreKnownDocsMap[colKey]) firestoreKnownDocsMap[colKey] = {};
                 const known = firestoreKnownTsMap[colKey];
+                const knownDocs = firestoreKnownDocsMap[colKey];
                 const delMap = (data.deletedIds && data.deletedIds[colKey]) || {};
+
+                // Propagate server deletions to Firestore when allowed
+                for (const [delId, delAt] of Object.entries(delMap)) {
+                    const kTs = known[delId];
+                    if (kTs === undefined || kTs > Number(delAt || 0)) continue;
+                    const exDoc = knownDocs[delId];
+                    const canDel = colKey === 'members'
+                        ? (cloudAdmin && delId !== authSessionState.memberId)
+                        : (cloudAdmin || (exDoc && exDoc.ownerUid === authUser.uid));
+                    if (!canDel) continue;
+                    try {
+                        await deleteDoc(doc(db, fsCol, delId));
+                        delete known[delId];
+                        delete knownDocs[delId];
+                    } catch (e) {}
+                }
+
+                if (!Array.isArray(items) || items.length === 0) return;
                 for (const item of items) {
                     if (!item || !item.id) continue;
                     const id = String(item.id);
@@ -3026,7 +3201,7 @@
                     if (delMap[id] && sTs <= delMap[id]) continue;
                     const knownTs = known[id];
                     if (knownTs === undefined) {
-                        if (colKey === 'members' && !authSessionState.isAdmin) continue;
+                        if (colKey === 'members' && !cloudAdmin) continue;
                         if (colKey === 'donationEntries' && !familyDonations.some((d) => d.id === item.donationId)) continue;
                         try {
                             const ref = doc(db, fsCol, id);
@@ -3038,48 +3213,76 @@
                                 const exData = existingSnap.data() || {};
                                 const exTs = getRelayItemTs(exData);
                                 known[id] = exTs;
+                                knownDocs[id] = exData;
+                                const isCustomizedMemberOverOldSeed = Boolean(
+                                    colKey === 'members' &&
+                                    cloudAdmin &&
+                                    defaultSeedMemberNameMap.get(id) === exData.name &&
+                                    item.name !== exData.name &&
+                                    exTs < 1796436600000
+                                );
+                                if (sTs > exTs + 250 || isCustomizedMemberOverOldSeed) {
+                                    const patch = allowedUpdateFieldsFn ? allowedUpdateFieldsFn(item, exData) : null;
+                                    if (patch) {
+                                        known[id] = Math.max(sTs, Date.now());
+                                        await updateDoc(ref, patch);
+                                    }
+                                }
                             }
                         } catch (e) {}
-                    } else if (sTs > knownTs + 250) {
-                        const patch = allowedUpdateFieldsFn ? allowedUpdateFieldsFn(item) : null;
-                        if (patch) {
-                            try {
-                                known[id] = sTs;
-                                await updateDoc(doc(db, fsCol, id), patch);
-                            } catch (e) {}
+                    } else {
+                        const exDoc = knownDocs[id] || {};
+                        const isCustomizedMemberOverOldSeed = Boolean(
+                            colKey === 'members' &&
+                            cloudAdmin &&
+                            defaultSeedMemberNameMap.get(id) === exDoc.name &&
+                            item.name !== exDoc.name &&
+                            knownTs < 1796436600000
+                        );
+                        if (sTs > knownTs + 250 || isCustomizedMemberOverOldSeed) {
+                            const patch = allowedUpdateFieldsFn ? allowedUpdateFieldsFn(item, exDoc) : null;
+                            if (patch) {
+                                try {
+                                    known[id] = Math.max(sTs, Date.now());
+                                    await updateDoc(doc(db, fsCol, id), patch);
+                                } catch (e) {}
+                            }
                         }
                     }
                 }
             };
 
-            await bridgeSingle('members', 'family_members', data.members, (m) => buildMemberFirestorePayload(m), (m) => {
-                if (!authSessionState.isAdmin && m.id !== authSessionState.memberId) return null;
-                if (authSessionState.isAdmin) {
+            await bridgeSingle('members', 'family_members', data.members, (m) => buildMemberFirestorePayload(m), (m, exDoc) => {
+                if (!cloudAdmin && exDoc?.ownerUid !== authUser.uid) return null;
+                return buildMemberFirestoreUpdatePayload(m, cloudAdmin);
+            });
+
+            await bridgeSingle('posts', 'family_posts', data.posts, (p) => buildPostFirestorePayload(p), (p, exDoc) => {
+                if (cloudAdmin || exDoc?.ownerUid === authUser.uid) {
                     return {
-                        name: String(m.name || '').slice(0, 100),
-                        username: normalizeUsernameClient(m.username || m.name || m.id).slice(0, 64) || String(m.id),
-                        gender: normalizeGender(m.gender, m.name),
-                        role: String(m.role || 'Anggota Keluarga').slice(0, 100),
-                        city: String(m.city || 'Indonesia').slice(0, 100),
-                        online: m.isDeceased ? false : Boolean(m.online),
-                        updatedAtMs: getRelayItemTs(m) || Date.now(),
+                        content: String(p.content || '').slice(0, 4000),
+                        image: String(p.image || '').slice(0, 500000),
+                        reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : { '👍': 0 },
+                        userReacted: p.userReacted || null,
+                        shares: Math.max(0, parseInt(p.shares, 10) || 0),
+                        comments: Array.isArray(p.comments) ? p.comments : [],
                         updatedAt: serverTimestamp()
                     };
                 }
+                const nextComments = Array.isArray(p.comments) ? p.comments : [];
+                if (JSON.stringify(nextComments) !== JSON.stringify(exDoc?.comments || [])) {
+                    return { comments: nextComments, updatedAt: serverTimestamp() };
+                }
+                const nextShares = Math.max(0, parseInt(p.shares, 10) || 0);
+                if (nextShares !== (exDoc?.shares || 0)) {
+                    return { shares: nextShares, updatedAt: serverTimestamp() };
+                }
                 return {
-                    online: m.isDeceased ? false : Boolean(m.online),
-                    updatedAtMs: getRelayItemTs(m) || Date.now(),
+                    reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : { '👍': 0 },
+                    userReacted: p.userReacted || null,
                     updatedAt: serverTimestamp()
                 };
             });
-
-            await bridgeSingle('posts', 'family_posts', data.posts, (p) => buildPostFirestorePayload(p), (p) => ({
-                reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : { '👍': 0 },
-                userReacted: p.userReacted || null,
-                shares: Math.max(0, parseInt(p.shares, 10) || 0),
-                comments: Array.isArray(p.comments) ? p.comments : [],
-                updatedAt: serverTimestamp()
-            }));
 
             await bridgeSingle('chats', 'family_chats', data.chats, (c) => buildChatFirestorePayload(c), (c) => ({
                 readBy: normalizeReadByClient(c.readBy, c.senderId),
@@ -3087,24 +3290,48 @@
                 updatedAt: serverTimestamp()
             }));
 
-            await bridgeSingle('events', 'family_events', data.events, (ev) => buildEventFirestorePayload(ev), (ev) => ({
-                attendees: Array.isArray(ev.attendees) ? ev.attendees : [],
-                rsvp: Boolean(ev.rsvp),
-                updatedAt: serverTimestamp()
-            }));
+            await bridgeSingle('events', 'family_events', data.events, (ev) => buildEventFirestorePayload(ev), (ev, exDoc) => {
+                if (cloudAdmin || exDoc?.ownerUid === authUser.uid) {
+                    return {
+                        title: String(ev.title || '').slice(0, 200),
+                        date: String(ev.date || '').slice(0, 20),
+                        time: String(ev.time || '').slice(0, 20),
+                        location: String(ev.location || '').slice(0, 200),
+                        attendees: Array.isArray(ev.attendees) ? ev.attendees : [],
+                        rsvp: Boolean(ev.rsvp),
+                        updatedAt: serverTimestamp()
+                    };
+                }
+                return {
+                    attendees: Array.isArray(ev.attendees) ? ev.attendees : [],
+                    rsvp: Boolean(ev.rsvp),
+                    updatedAt: serverTimestamp()
+                };
+            });
 
             await bridgeSingle('statuses', 'family_statuses', data.statuses, (st) => buildStatusFirestorePayload(st), (st) => ({
                 views: Array.isArray(st.views) ? st.views : [],
                 updatedAt: serverTimestamp()
             }));
 
-            await bridgeSingle('customGroups', 'family_custom_groups', data.customGroups, (cg) => buildCustomGroupFirestorePayload(cg), (cg) => ({
-                memberIds: Array.isArray(cg.memberIds) && cg.memberIds.length ? cg.memberIds : [currentUser?.id || 'm1'],
-                updatedAt: serverTimestamp()
-            }));
+            await bridgeSingle('customGroups', 'family_custom_groups', data.customGroups, (cg) => buildCustomGroupFirestorePayload(cg), (cg, exDoc) => {
+                if (cloudAdmin || exDoc?.ownerUid === authUser.uid) {
+                    return {
+                        name: String(cg.name || '').slice(0, 100),
+                        color: String(cg.color || 'emerald').slice(0, 32),
+                        icon: String(cg.icon || 'fa-people-group').slice(0, 64),
+                        memberIds: Array.isArray(cg.memberIds) && cg.memberIds.length ? cg.memberIds : [currentUser?.id || 'm1'],
+                        updatedAt: serverTimestamp()
+                    };
+                }
+                return {
+                    memberIds: Array.isArray(cg.memberIds) && cg.memberIds.length ? cg.memberIds : [currentUser?.id || 'm1'],
+                    updatedAt: serverTimestamp()
+                };
+            });
 
-            await bridgeSingle('donations', 'family_donations', data.donations, (d) => buildDonationFirestorePayload(d), (d) => {
-                if (authSessionState.isAdmin) {
+            await bridgeSingle('donations', 'family_donations', data.donations, (d) => buildDonationFirestorePayload(d), (d, exDoc) => {
+                if (cloudAdmin || exDoc?.ownerUid === authUser.uid) {
                     return {
                         title: String(d.title || 'Open Donasi Keluarga').slice(0, 160),
                         description: String(d.description || '').slice(0, 1000),
@@ -3121,6 +3348,21 @@
             });
 
             await bridgeSingle('donationEntries', 'family_donation_entries', data.donationEntries, (e) => buildDonationEntryFirestorePayload(e), null);
+
+            if (cloudAdmin && firestoreSettingsState.loaded && data.settings && typeof data.settings === 'object') {
+                const relaySettingsTs = Number(data.settingsUpdatedAtMs || 0);
+                const relayCustomizedOverDefault = Boolean(
+                    firestoreSettingsState.exists &&
+                    data.settings.headerTitle &&
+                    data.settings.headerTitle !== 'KeluargaKita' &&
+                    firestoreSettingsState.headerTitle === 'KeluargaKita' &&
+                    firestoreSettingsState.updatedAtMs < 1796436600000
+                );
+                if (!firestoreSettingsState.exists || relaySettingsTs > firestoreSettingsState.updatedAtMs + 250 || relayCustomizedOverDefault) {
+                    const mergedToSave = { ...defaultAppSettings, ...data.settings };
+                    await saveSettingsToFirestore(mergedToSave);
+                }
+            }
         }
 
         async function pushFamilyStateToServer(partialPayload = {}) {
@@ -3191,13 +3433,14 @@
                     return;
                 }
                 if (data.unchanged) return;
+                lastRelayStateData = data;
                 isSyncingFromRelay = true;
                 try {
                     relayStateVersion = data.version || relayStateVersion;
                     relayDeletedMap = data.deletedIds || {};
 
                     if (Array.isArray(data.members)) {
-                        familyMembers = mergeClientCollectionById(familyMembers, data.members, relayDeletedMap.members, false);
+                        familyMembers = mergeClientCollectionById(familyMembers, data.members, relayDeletedMap.members, false, untouchedSeedIds.members);
                         recordPushedRelayItems('members', data.members);
                         recomputeGenerationsUnlimited();
                         const activeId = authSessionState.memberId || currentUser?.id;
@@ -3205,36 +3448,36 @@
                         fetchAuthDirectory();
                     }
                     if (Array.isArray(data.posts)) {
-                        posts = mergeClientCollectionById(posts, data.posts, relayDeletedMap.posts, false)
+                        posts = mergeClientCollectionById(posts, data.posts, relayDeletedMap.posts, false, untouchedSeedIds.posts)
                             .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                         recordPushedRelayItems('posts', data.posts);
                     }
                     if (Array.isArray(data.chats)) {
-                        chatHistory = mergeClientCollectionById(chatHistory, data.chats, relayDeletedMap.chats, false)
+                        chatHistory = mergeClientCollectionById(chatHistory, data.chats, relayDeletedMap.chats, false, untouchedSeedIds.chats)
                             .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
                         recordPushedRelayItems('chats', data.chats);
                     }
                     if (Array.isArray(data.events)) {
-                        familyEvents = mergeClientCollectionById(familyEvents, data.events, relayDeletedMap.events, false);
+                        familyEvents = mergeClientCollectionById(familyEvents, data.events, relayDeletedMap.events, false, untouchedSeedIds.events);
                         recordPushedRelayItems('events', data.events);
                     }
                     if (Array.isArray(data.statuses)) {
-                        familyStatuses = mergeClientCollectionById(familyStatuses, data.statuses, relayDeletedMap.statuses, false)
+                        familyStatuses = mergeClientCollectionById(familyStatuses, data.statuses, relayDeletedMap.statuses, false, untouchedSeedIds.statuses)
                             .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                         recordPushedRelayItems('statuses', data.statuses);
                     }
                     if (Array.isArray(data.customGroups)) {
-                        customGroups = mergeClientCollectionById(customGroups, data.customGroups, relayDeletedMap.customGroups, false)
+                        customGroups = mergeClientCollectionById(customGroups, data.customGroups, relayDeletedMap.customGroups, false, untouchedSeedIds.customGroups)
                             .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
                         recordPushedRelayItems('customGroups', data.customGroups);
                     }
                     if (Array.isArray(data.donations)) {
-                        familyDonations = mergeClientCollectionById(familyDonations, data.donations, relayDeletedMap.donations, false)
+                        familyDonations = mergeClientCollectionById(familyDonations, data.donations, relayDeletedMap.donations, false, untouchedSeedIds.donations)
                             .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
                         recordPushedRelayItems('donations', data.donations);
                     }
                     if (Array.isArray(data.donationEntries)) {
-                        familyDonationEntries = mergeClientCollectionById(familyDonationEntries, data.donationEntries, relayDeletedMap.donationEntries, false)
+                        familyDonationEntries = mergeClientCollectionById(familyDonationEntries, data.donationEntries, relayDeletedMap.donationEntries, false, untouchedSeedIds.donationEntries)
                             .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
                         recordPushedRelayItems('donationEntries', data.donationEntries);
                     }
@@ -3397,6 +3640,11 @@
             activeUnsubscribers = [];
             firestoreInitialLoadedCols.clear();
             Object.keys(firestoreKnownTsMap).forEach((k) => delete firestoreKnownTsMap[k]);
+            Object.keys(firestoreKnownDocsMap).forEach((k) => delete firestoreKnownDocsMap[k]);
+            firestoreSettingsState.loaded = false;
+            firestoreSettingsState.exists = false;
+            firestoreSettingsState.updatedAtMs = 0;
+            firestoreSettingsState.ownerUid = null;
         }
 
         async function testConnection() {
@@ -3433,14 +3681,37 @@
                     if (isVerifiedFirebaseUser(user)) {
                         authUser = user;
                         isCloudReady = true;
+
+                        if ((isLinkingCloudForServerSession || (authSessionState.authenticated && serverAuthToken && isSyntheticUsernameEmail(user.email))) && authSessionState.authenticated && serverAuthToken) {
+                            isLinkingCloudForServerSession = false;
+                            const idToken = await user.getIdToken().catch(() => null);
+                            if (idToken && isBackendApiAvailable) {
+                                await safeJsonFetch('/api/auth/firebase-session', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        Authorization: `Bearer ${serverAuthToken}`
+                                    },
+                                    body: JSON.stringify({ idToken, preferredMemberId: authSessionState.memberId })
+                                }).catch(() => {});
+                            }
+                            await savePrivateUserProfileDoc(user, authSessionState.memberId, user.phoneNumber ? 'phone' : 'password');
+                            setupRealtimeListeners();
+                            scheduleRelayToFirestoreSync();
+                            renderAllUI();
+                            return;
+                        }
+
                         let syncedViaServer = false;
 
                         if (isBackendApiAvailable) {
                             const idToken = await user.getIdToken();
                             const preferred = document.getElementById('loginSelectedMemberId')?.value || '';
+                            const headers = { 'Content-Type': 'application/json' };
+                            if (serverAuthToken) headers.Authorization = `Bearer ${serverAuthToken}`;
                             const sessRes = await safeJsonFetch('/api/auth/firebase-session', {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers,
                                 body: JSON.stringify({ idToken, preferredMemberId: preferred })
                             });
                             if (sessRes.ok && sessRes.data) {
@@ -3452,11 +3723,16 @@
                                     memberId: sess.memberId,
                                     authMethod: sess.authMethod,
                                     isAdmin: Boolean(sess.isAdmin),
-                                    email: sess.email || user.email || '',
+                                    email: sess.email || (isSyntheticUsernameEmail(user.email) ? '' : (user.email || '')),
                                     phone: sess.phone || user.phoneNumber || ''
                                 };
+                                await fetchAuthDirectory();
+                                await pullFamilyStateFromServer(true);
+
                                 let matched = familyMembers.find((m) => m.id === sess.memberId);
+                                let isNewlyCreatedOnLogin = false;
                                 if (!matched) {
+                                    isNewlyCreatedOnLogin = true;
                                     const fallbackGender = normalizeGender(sess.gender, sess.name || user.displayName || '');
                                     matched = {
                                         id: sess.memberId,
@@ -3473,20 +3749,21 @@
                                         relationType: 'child',
                                         relatedId: familyMembers[0]?.id || null,
                                         verified: true,
-                                        verificationMethod: user.phoneNumber ? 'phone' : 'google',
+                                        verificationMethod: user.phoneNumber ? 'phone' : (isSyntheticUsernameEmail(user.email) ? 'password' : 'google'),
                                         avatar: user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(sess.name || 'User')}&backgroundColor=${fallbackGender === 'Perempuan' ? 'ffd5dc' : 'b6e3f4'}`,
-                                        online: true
+                                        online: true,
+                                        updatedAtMs: Date.now()
                                     };
                                     familyMembers.push(matched);
                                     recomputeGenerationsUnlimited();
+                                } else {
+                                    matched.online = !matched.isDeceased;
                                 }
-                                matched.online = !matched.isDeceased;
-                                matched.updatedAtMs = Date.now();
                                 currentUser = matched;
-                                await savePrivateUserProfileDoc(user, matched.id, user.phoneNumber ? 'phone' : 'google');
-                                await fetchAuthDirectory();
-                                await pullFamilyStateFromServer(true);
-                                await pushFamilyStateToServer({ members: [matched] });
+                                await savePrivateUserProfileDoc(user, matched.id, user.phoneNumber ? 'phone' : (isSyntheticUsernameEmail(user.email) ? 'password' : 'google'));
+                                if (isNewlyCreatedOnLogin) {
+                                    await pushFamilyStateToServer({ members: [matched] });
+                                }
                                 startRelayPolling();
                             }
                         }
@@ -3500,7 +3777,6 @@
                             const cleanPhone = user.phoneNumber || '';
                             const isSuperAdmin = Boolean(user.emailVerified && publicCleanEmail === SUPER_ADMIN_EMAIL);
 
-                            // Load existing Firestore members & user link first so we match accurately before onSnapshot fires
                             let linkedMemberIdFromUserDoc = '';
                             try {
                                 const uSnap = await getDoc(doc(db, 'users', user.uid));
@@ -3516,9 +3792,9 @@
                                 if (!mSnap.empty) {
                                     const fsLoaded = [];
                                     mSnap.forEach((d) => {
-                                        const dData = d.data();
+                                        const dData = normalizeFirestoreLoadedDoc(d);
+                                        untouchedSeedIds.members.delete(d.id);
                                         fsLoaded.push({
-                                            id: d.id,
                                             ...dData,
                                             gender: normalizeGender(dData.gender, `${dData.deceasedTitle || ''} ${dData.role || ''} ${dData.name || ''}`)
                                         });
@@ -3592,7 +3868,6 @@
                                 recomputeGenerationsUnlimited();
                             } else {
                                 matched.online = !matched.isDeceased;
-                                matched.updatedAtMs = Date.now();
                             }
 
                             const hasPasswordProvider = (user.providerData || []).some((p) => p.providerId === 'password');
@@ -3620,7 +3895,7 @@
                             } else if (isSuperAdmin || matched.ownerUid === user.uid) {
                                 safeFirestoreUpdate(
                                     doc(db, 'family_members', matched.id),
-                                    { online: !matched.isDeceased, updatedAtMs: Date.now(), updatedAt: serverTimestamp() },
+                                    { online: !matched.isDeceased, updatedAt: serverTimestamp() },
                                     `family_members/${matched.id}`
                                 );
                             }
@@ -3665,12 +3940,14 @@
 
             const recordSnapshotRemovedChanges = (snapshot, relayColKey) => {
                 if (!firestoreKnownTsMap[relayColKey]) firestoreKnownTsMap[relayColKey] = {};
+                if (!firestoreKnownDocsMap[relayColKey]) firestoreKnownDocsMap[relayColKey] = {};
                 const removals = [];
                 const nowMs = Date.now();
                 snapshot.docChanges().forEach((change) => {
                     if (change.type === 'removed') {
                         const docId = change.doc.id;
                         delete firestoreKnownTsMap[relayColKey][docId];
+                        delete firestoreKnownDocsMap[relayColKey][docId];
                         if (!relayDeletedMap[relayColKey]) relayDeletedMap[relayColKey] = {};
                         if (!relayDeletedMap[relayColKey][docId]) {
                             relayDeletedMap[relayColKey][docId] = nowMs;
@@ -3687,8 +3964,10 @@
 
             const syncFirestoreLoadedMap = (relayColKey, loadedItems) => {
                 if (!firestoreKnownTsMap[relayColKey]) firestoreKnownTsMap[relayColKey] = {};
+                if (!firestoreKnownDocsMap[relayColKey]) firestoreKnownDocsMap[relayColKey] = {};
                 loadedItems.forEach((it) => {
                     firestoreKnownTsMap[relayColKey][it.id] = getRelayItemTs(it);
+                    firestoreKnownDocsMap[relayColKey][it.id] = it;
                 });
                 firestoreInitialLoadedCols.add(relayColKey);
             };
@@ -3697,8 +3976,9 @@
             const membersCol = collection(db, 'family_members');
             activeUnsubscribers.push(onSnapshot(membersCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const m of defaultMembers) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.members?.length ? lastRelayStateData.members : familyMembers);
+                        for (const m of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_members', m.id),
                                 buildMemberFirestorePayload(m),
@@ -3724,7 +4004,7 @@
                     });
                     syncFirestoreLoadedMap('members', loaded);
                     loaded.sort((a, b) => a.id.localeCompare(b.id));
-                    familyMembers = mergeClientCollectionById(familyMembers, loaded, relayDeletedMap.members, false);
+                    familyMembers = mergeClientCollectionById(familyMembers, loaded, relayDeletedMap.members, false, untouchedSeedIds.members);
                     recomputeGenerationsUnlimited();
 
                     const activeTargetId = authSessionState.memberId || currentUser?.id;
@@ -3750,14 +4030,16 @@
                     renderOnlineMembers();
                     renderManageUsersList();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_members')));
 
             let postsInitDone = false;
             const postsCol = collection(db, 'family_posts');
             activeUnsubscribers.push(onSnapshot(postsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const p of defaultPosts) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.posts?.length ? lastRelayStateData.posts : defaultPosts);
+                        for (const p of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_posts', p.id),
                                 buildPostFirestorePayload(p),
@@ -3776,7 +4058,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('posts', loaded);
-                    posts = mergeClientCollectionById(posts, loaded, relayDeletedMap.posts, false)
+                    posts = mergeClientCollectionById(posts, loaded, relayDeletedMap.posts, false, untouchedSeedIds.posts)
                         .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('posts', loaded);
@@ -3787,14 +4069,16 @@
                     renderPostsFeed();
                     renderPhotoGalleryWidget();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_posts')));
 
             let chatsInitDone = false;
             const chatsCol = collection(db, 'family_chats');
             activeUnsubscribers.push(onSnapshot(chatsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const c of defaultChats) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.chats?.length ? lastRelayStateData.chats : defaultChats);
+                        for (const c of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_chats', c.id),
                                 buildChatFirestorePayload(c),
@@ -3813,7 +4097,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('chats', loaded);
-                    chatHistory = mergeClientCollectionById(chatHistory, loaded, relayDeletedMap.chats, false)
+                    chatHistory = mergeClientCollectionById(chatHistory, loaded, relayDeletedMap.chats, false, untouchedSeedIds.chats)
                         .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('chats', loaded);
@@ -3827,14 +4111,16 @@
                     updateMobileChatUnreadBadge();
                     queueMicrotask(() => markActiveChannelMessagesAsRead());
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_chats')));
 
             let eventsInitDone = false;
             const eventsCol = collection(db, 'family_events');
             activeUnsubscribers.push(onSnapshot(eventsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const ev of defaultEvents) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.events?.length ? lastRelayStateData.events : defaultEvents);
+                        for (const ev of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_events', ev.id),
                                 buildEventFirestorePayload(ev),
@@ -3853,7 +4139,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('events', loaded);
-                    familyEvents = mergeClientCollectionById(familyEvents, loaded, relayDeletedMap.events, false);
+                    familyEvents = mergeClientCollectionById(familyEvents, loaded, relayDeletedMap.events, false, untouchedSeedIds.events);
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('events', loaded);
                         if (unpushed.length > 0) {
@@ -3862,51 +4148,69 @@
                     }
                     renderEventsList();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_events')));
 
             const metaCol = collection(db, 'family_meta');
             activeUnsubscribers.push(onSnapshot(metaCol, (snapshot) => {
+                let settingsDoc = null;
                 snapshot.forEach((d) => {
-                    if (d.id === 'settings') {
-                        const remoteData = d.data() || {};
-                        const remoteUpdatedMs = remoteData.updatedAt && typeof remoteData.updatedAt.toMillis === 'function'
-                            ? remoteData.updatedAt.toMillis()
-                            : 0;
-                        if (Date.now() - lastLocalSettingsSaveAt < 15000) {
-                            return;
-                        }
-                        if (localSettingsUpdatedAtMs > 0 && (remoteUpdatedMs === 0 || remoteUpdatedMs < localSettingsUpdatedAtMs)) {
-                            return;
-                        }
-                        appSettings = { ...defaultAppSettings, ...remoteData };
-                        if (remoteUpdatedMs > 0) {
-                            localSettingsUpdatedAtMs = remoteUpdatedMs;
-                        }
-                        try {
-                            localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
-                            if (localSettingsUpdatedAtMs > 0) {
-                                localStorage.setItem('keluargakita_app_settings_ts', String(localSettingsUpdatedAtMs));
-                            }
-                        } catch (e) {}
-                        if (authSessionState.isAdmin && isBackendApiAvailable && !isSyncingFromRelay) {
-                            pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: remoteUpdatedMs || Date.now() });
-                        }
-                        applyAppSettingsToUI();
-                        updateCurrentUserUI();
-                        renderInfografisSidebar();
-                        renderFamilyTree(currentTreeFilter, currentBranchFilter);
-                        renderChatMessages();
-                        updateMobileChatUnreadBadge();
-                    }
+                    if (d.id === 'settings') settingsDoc = d;
                 });
+                if (!settingsDoc) {
+                    firestoreSettingsState.loaded = true;
+                    firestoreSettingsState.exists = false;
+                    firestoreSettingsState.updatedAtMs = 0;
+                    firestoreSettingsState.ownerUid = null;
+                    scheduleRelayToFirestoreSync();
+                    return;
+                }
+                const remoteData = settingsDoc.data() || {};
+                const remoteUpdatedMs = remoteData.updatedAt && typeof remoteData.updatedAt.toMillis === 'function'
+                    ? remoteData.updatedAt.toMillis()
+                    : 0;
+                firestoreSettingsState.loaded = true;
+                firestoreSettingsState.exists = true;
+                firestoreSettingsState.updatedAtMs = remoteUpdatedMs;
+                firestoreSettingsState.ownerUid = remoteData.ownerUid || null;
+                firestoreSettingsState.headerTitle = remoteData.headerTitle || '';
+
+                if (Date.now() - lastLocalSettingsSaveAt < 15000) {
+                    return;
+                }
+                if (localSettingsUpdatedAtMs > 0 && (remoteUpdatedMs === 0 || remoteUpdatedMs < localSettingsUpdatedAtMs)) {
+                    scheduleRelayToFirestoreSync();
+                    return;
+                }
+                appSettings = { ...defaultAppSettings, ...remoteData };
+                if (remoteUpdatedMs > 0) {
+                    localSettingsUpdatedAtMs = remoteUpdatedMs;
+                }
+                try {
+                    localStorage.setItem('keluargakita_app_settings', JSON.stringify(appSettings));
+                    if (localSettingsUpdatedAtMs > 0) {
+                        localStorage.setItem('keluargakita_app_settings_ts', String(localSettingsUpdatedAtMs));
+                    }
+                } catch (e) {}
+                if (authSessionState.isAdmin && isBackendApiAvailable && !isSyncingFromRelay) {
+                    pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: remoteUpdatedMs || Date.now() });
+                }
+                applyAppSettingsToUI();
+                updateCurrentUserUI();
+                renderInfografisSidebar();
+                renderFamilyTree(currentTreeFilter, currentBranchFilter);
+                renderChatMessages();
+                updateMobileChatUnreadBadge();
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_meta')));
 
             let statusesInitDone = false;
             const statusesCol = collection(db, 'family_statuses');
             activeUnsubscribers.push(onSnapshot(statusesCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const st of defaultStatuses) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.statuses?.length ? lastRelayStateData.statuses : defaultStatuses);
+                        for (const st of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_statuses', st.id),
                                 buildStatusFirestorePayload(st),
@@ -3925,7 +4229,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('statuses', loaded);
-                    familyStatuses = mergeClientCollectionById(familyStatuses, loaded, relayDeletedMap.statuses, false)
+                    familyStatuses = mergeClientCollectionById(familyStatuses, loaded, relayDeletedMap.statuses, false, untouchedSeedIds.statuses)
                         .sort((a, b) => getDocTimeMs(b) - getDocTimeMs(a));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('statuses', loaded);
@@ -3944,14 +4248,16 @@
                         }
                     }
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_statuses')));
 
             let groupsInitDone = false;
             const customGroupsCol = collection(db, 'family_custom_groups');
             activeUnsubscribers.push(onSnapshot(customGroupsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const cg of defaultCustomGroups) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.customGroups?.length ? lastRelayStateData.customGroups : defaultCustomGroups);
+                        for (const cg of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_custom_groups', cg.id),
                                 buildCustomGroupFirestorePayload(cg),
@@ -3970,7 +4276,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('customGroups', loaded);
-                    customGroups = mergeClientCollectionById(customGroups, loaded, relayDeletedMap.customGroups, false)
+                    customGroups = mergeClientCollectionById(customGroups, loaded, relayDeletedMap.customGroups, false, untouchedSeedIds.customGroups)
                         .sort((a, b) => getDocTimeMs(a) - getDocTimeMs(b));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('customGroups', loaded);
@@ -3980,14 +4286,16 @@
                     }
                     renderCustomGroupsStrip();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_custom_groups')));
 
             let donationsInitDone = false;
             const donationsCol = collection(db, 'family_donations');
             activeUnsubscribers.push(onSnapshot(donationsCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const dItem of defaultDonations) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.donations?.length ? lastRelayStateData.donations : defaultDonations);
+                        for (const dItem of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_donations', dItem.id),
                                 buildDonationFirestorePayload(dItem),
@@ -4006,7 +4314,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('donations', loaded);
-                    familyDonations = mergeClientCollectionById(familyDonations, loaded, relayDeletedMap.donations, false)
+                    familyDonations = mergeClientCollectionById(familyDonations, loaded, relayDeletedMap.donations, false, untouchedSeedIds.donations)
                         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('donations', loaded);
@@ -4016,14 +4324,16 @@
                     }
                     renderDonationsView();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_donations')));
 
             let donationEntriesInitDone = false;
             const donationEntriesCol = collection(db, 'family_donation_entries');
             activeUnsubscribers.push(onSnapshot(donationEntriesCol, async (snapshot) => {
                 if (snapshot.empty) {
-                    if (authSessionState.isAdmin) {
-                        for (const entry of defaultDonationEntries) {
+                    if (isFirebaseCloudAdmin()) {
+                        const seedList = (lastRelayStateData?.donationEntries?.length ? lastRelayStateData.donationEntries : defaultDonationEntries);
+                        for (const entry of seedList) {
                             await safeFirestoreSet(
                                 doc(db, 'family_donation_entries', entry.id),
                                 buildDonationEntryFirestorePayload(entry),
@@ -4042,7 +4352,7 @@
                     const loaded = [];
                     snapshot.forEach((d) => loaded.push(normalizeFirestoreLoadedDoc(d)));
                     syncFirestoreLoadedMap('donationEntries', loaded);
-                    familyDonationEntries = mergeClientCollectionById(familyDonationEntries, loaded, relayDeletedMap.donationEntries, false)
+                    familyDonationEntries = mergeClientCollectionById(familyDonationEntries, loaded, relayDeletedMap.donationEntries, false, untouchedSeedIds.donationEntries)
                         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
                     if (isBackendApiAvailable) {
                         const unpushed = getUnpushedFirestoreItems('donationEntries', loaded);
@@ -4052,6 +4362,7 @@
                     }
                     renderDonationsView();
                 }
+                scheduleRelayToFirestoreSync();
             }, (err) => handleFirestoreError(err, OperationType.LIST, 'family_donation_entries')));
         }
 
@@ -4098,7 +4409,31 @@
             renderManageUsersList();
         }
 
+        function updateCloudSyncStatusUI() {
+            const bar = document.getElementById('cloudSyncWarningBar');
+            const textEl = document.getElementById('cloudSyncWarningText');
+            const btnEl = document.getElementById('cloudSyncWarningBtn');
+            if (!bar) return;
+            const needsCloudLink = Boolean(authSessionState.authenticated && !isVerifiedFirebaseUser(authUser));
+            bar.classList.toggle('hidden', !needsCloudLink);
+            if (!needsCloudLink) return;
+            if (authSessionState.isAdmin) {
+                if (textEl) textEl.innerText = 'Sinkronisasi Cloud Firestore belum terhubung — klik Hubungkan Google Admin (opixspy@gmail.com) agar semua perubahan tersimpan ke database & tampil sama di GitHub.';
+                if (btnEl) {
+                    btnEl.innerHTML = '<i class="fa-brands fa-google mr-1"></i>Hubungkan Google Admin';
+                    btnEl.onclick = () => loginWithGoogle();
+                }
+            } else {
+                if (textEl) textEl.innerText = 'Sesi Cloud belum aktif di perangkat ini — klik Hubungkan Cloud agar update data langsung tersimpan ke database.';
+                if (btnEl) {
+                    btnEl.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1"></i>Hubungkan Cloud';
+                    btnEl.onclick = () => openAuthLoginModal('password');
+                }
+            }
+        }
+
         function updateCurrentUserUI() {
+            updateCloudSyncStatusUI();
             if (!currentUser) return;
             const initialsEl = document.getElementById('currentUserInitials');
             if (initialsEl) initialsEl.innerText = getInitials(currentUser.name);
@@ -4309,15 +4644,7 @@
             }
             if (authSessionState.isAdmin) {
                 pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: localSettingsUpdatedAtMs });
-                if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                    const settingsRef = doc(db, 'family_meta', 'settings');
-                    const snap = await getDoc(settingsRef).catch(() => null);
-                    if (snap && snap.exists()) {
-                        await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings, snap.data().ownerUid), 'family_meta/settings', OperationType.UPDATE);
-                    } else {
-                        await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings), 'family_meta/settings', OperationType.CREATE);
-                    }
-                }
+                await saveSettingsToFirestore(appSettings);
             }
             showToast(appSettings.notifMuted ? 'Notifikasi di-mute (senyap)' : 'Notifikasi suara diaktifkan', { force: true, silent: true });
         };
@@ -4474,16 +4801,7 @@
             renderAllUI();
             closeModal('settingsModal');
             pushFamilyStateToServer({ settings: appSettings, settingsUpdatedAtMs: localSettingsUpdatedAtMs });
-
-            if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                const settingsRef = doc(db, 'family_meta', 'settings');
-                const snap = await getDoc(settingsRef).catch(() => null);
-                if (snap && snap.exists()) {
-                    await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings, snap.data().ownerUid), 'family_meta/settings', OperationType.UPDATE);
-                } else {
-                    await safeFirestoreSet(settingsRef, buildSettingsFirestorePayload(appSettings), 'family_meta/settings', OperationType.CREATE);
-                }
-            }
+            await saveSettingsToFirestore(appSettings);
             showToast('Setting menu & tampilan Super Admin disimpan!', { force: true });
         };
 
@@ -5087,36 +5405,7 @@
                         isNew: false
                     });
                     await pushFamilyStateToServer({ members: [familyMembers[idx]] });
-                    if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                        if (authSessionState.isAdmin) {
-                            await safeFirestoreSet(
-                                doc(db, 'family_members', editId),
-                                buildMemberFirestorePayload(familyMembers[idx], familyMembers[idx].ownerUid, familyMembers[idx].createdAt),
-                                `family_members/${editId}`,
-                                OperationType.UPDATE
-                            );
-                        } else if (familyMembers[idx].ownerUid === authUser.uid) {
-                            await safeFirestoreUpdate(
-                                doc(db, 'family_members', editId),
-                                {
-                                    name,
-                                    username: familyMembers[idx].username,
-                                    gender,
-                                    role,
-                                    city: city || 'Indonesia',
-                                    birthDate,
-                                    isDeceased,
-                                    deceasedTitle,
-                                    deathDate,
-                                    avatar: familyMembers[idx].avatar,
-                                    online: familyMembers[idx].online,
-                                    updatedAtMs: nowMs,
-                                    updatedAt: serverTimestamp()
-                                },
-                                `family_members/${editId}`
-                            );
-                        }
-                    }
+                    await saveMemberToFirestore(familyMembers[idx]);
                     showToast(`Data ${name} berhasil diperbarui!`);
                 }
             } else {
@@ -5152,14 +5441,7 @@
                     verified: true
                 });
                 await pushFamilyStateToServer({ members: [newMember] });
-                if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                    await safeFirestoreSet(
-                        doc(db, 'family_members', newId),
-                        buildMemberFirestorePayload(newMember),
-                        `family_members/${newId}`,
-                        OperationType.CREATE
-                    );
-                }
+                await saveMemberToFirestore(newMember);
                 showToast(`${name} (@${newMember.username}) ditambahkan ke Gen ${newMember.gen}!`);
             }
 
@@ -5775,36 +6057,7 @@
             renderAllUI();
             closeModal('editProfileModal');
 
-            if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
-                if (authSessionState.isAdmin) {
-                    await safeFirestoreSet(
-                        doc(db, 'family_members', currentUser.id),
-                        buildMemberFirestorePayload(currentUser, currentUser.ownerUid, currentUser.createdAt),
-                        `family_members/${currentUser.id}`,
-                        OperationType.UPDATE
-                    );
-                } else if (currentUser.ownerUid === authUser.uid) {
-                    await safeFirestoreUpdate(
-                        doc(db, 'family_members', currentUser.id),
-                        {
-                            name: newName,
-                            username: currentUser.username,
-                            gender: newGender,
-                            role: newRole,
-                            city: newCity,
-                            birthDate: newBirthDate,
-                            isDeceased,
-                            deceasedTitle,
-                            deathDate,
-                            avatar: newAvatar,
-                            online: currentUser.online,
-                            updatedAtMs: nowMs,
-                            updatedAt: serverTimestamp()
-                        },
-                        `family_members/${currentUser.id}`
-                    );
-                }
-            }
+            await saveMemberToFirestore(currentUser);
             showToast('Profil Anda berhasil diperbarui!');
         };
 
@@ -6320,13 +6573,9 @@
                             recomputeGenerationsUnlimited();
                         }
                         await applySuccessfulLoginSession(res.data);
-                        if (isCloudReady && isVerifiedFirebaseUser(authUser) && res.data.member) {
-                            await safeFirestoreSet(
-                                doc(db, 'family_members', res.data.member.id),
-                                buildMemberFirestorePayload(res.data.member),
-                                `family_members/${res.data.member.id}`,
-                                OperationType.CREATE
-                            );
+                        await ensureFirebaseUserForPasswordSession(res.data, password);
+                        if (res.data.member) {
+                            await saveMemberToFirestore(res.data.member);
                         }
                         showToast(`Selamat datang di KeluargaKita, ${res.data.name}!`, { force: true });
                         return;
@@ -6448,6 +6697,7 @@
                                 return;
                             }
                             await applySuccessfulLoginSession(setupRes.data);
+                            await ensureFirebaseUserForPasswordSession(setupRes.data, password);
                             showToast(`Password dibuat & masuk sebagai ${setupRes.data.name}!`, { force: true });
                             return;
                         }
@@ -6471,6 +6721,7 @@
                                 return;
                             }
                             await applySuccessfulLoginSession(data);
+                            await ensureFirebaseUserForPasswordSession(data, password);
                             showToast(`Berhasil masuk sebagai ${data.name}!`, { force: true });
                             return;
                         }
@@ -6535,6 +6786,50 @@
             }
         };
 
+        async function ensureFirebaseUserForPasswordSession(sessionData, plainPassword) {
+            if (!auth || !sessionData || !plainPassword) return false;
+            if (sessionData.isAdmin) {
+                return Boolean(isVerifiedFirebaseUser(authUser) && isFirebaseCloudAdmin());
+            }
+            const rawUname = sessionData.username || currentUser?.username || sessionData.memberId || '';
+            const synthEmail = toUsernameAuthEmail(normalizeUsernameClient(rawUname));
+            if (!synthEmail) return false;
+            if (auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === synthEmail) {
+                isCloudReady = true;
+                authUser = auth.currentUser;
+                updateCloudSyncStatusUI();
+                return true;
+            }
+            isLinkingCloudForServerSession = true;
+            try {
+                let signedCred = null;
+                try {
+                    signedCred = await signInWithEmailAndPassword(auth, synthEmail, plainPassword);
+                } catch (signErr) {
+                    const code = signErr?.code || '';
+                    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+                        try {
+                            signedCred = await createUserWithEmailAndPassword(auth, synthEmail, plainPassword);
+                            await updateProfile(signedCred.user, { displayName: sessionData.name || rawUname }).catch(() => {});
+                        } catch (createErr) {
+                            signedCred = null;
+                        }
+                    }
+                }
+                if (signedCred?.user) {
+                    authUser = signedCred.user;
+                    isCloudReady = true;
+                    updateCloudSyncStatusUI();
+                    return true;
+                }
+                isLinkingCloudForServerSession = false;
+                return false;
+            } catch (e) {
+                isLinkingCloudForServerSession = false;
+                return false;
+            }
+        }
+
         async function applySuccessfulLoginSession(data) {
             serverAuthToken = data.token;
             authSessionState = {
@@ -6554,7 +6849,6 @@
             const found = familyMembers.find((m) => m.id === data.memberId);
             if (found) {
                 found.online = !found.isDeceased;
-                found.updatedAtMs = Date.now();
                 currentUser = found;
                 if (isCloudReady && isVerifiedFirebaseUser(authUser)) {
                     safeFirestoreUpdate(
@@ -6563,7 +6857,6 @@
                         `family_members/${found.id}`
                     );
                 }
-                await pushFamilyStateToServer({ members: [found] });
             }
             startRelayPolling();
             closeModal('authLoginModal');
@@ -6855,6 +7148,19 @@
                 return;
             }
             await fetchAuthDirectory();
+            if (
+                targetMemberId === authSessionState.memberId &&
+                auth?.currentUser?.email &&
+                isSyntheticUsernameEmail(auth.currentUser.email)
+            ) {
+                try {
+                    if (needCurrent && currentPassword) {
+                        const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+                        await reauthenticateWithCredential(auth.currentUser, cred);
+                    }
+                    await updatePassword(auth.currentUser, newPassword);
+                } catch (fbErr) {}
+            }
             closeModal('changePasswordModal');
             showToast(res.data?.message || 'Password berhasil diperbarui!', { force: true });
         };
@@ -6883,7 +7189,7 @@
 
             stopRelayPolling();
             const token = serverAuthToken;
-            const exitingMember = currentUser ? { ...currentUser, online: false, updatedAtMs: Date.now() } : null;
+            const exitingMember = currentUser ? { ...currentUser, online: false } : null;
             if (exitingMember) {
                 const idx = familyMembers.findIndex(m => m.id === exitingMember.id);
                 if (idx !== -1) familyMembers[idx].online = false;
@@ -6893,9 +7199,6 @@
                         { online: false, updatedAt: serverTimestamp() },
                         `family_members/${exitingMember.id}`
                     );
-                }
-                if (token && isBackendApiAvailable) {
-                    await pushFamilyStateToServer({ members: [exitingMember] });
                 }
             }
 
